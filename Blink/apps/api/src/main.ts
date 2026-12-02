@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
+import type { Request, Response, NextFunction } from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -47,6 +48,17 @@ async function bootstrap() {
       'Content-Type',
       'Authorization',
     ],
+  });
+
+  // Authenticated API reads must never be served from a shared/browser cache.
+  // Both clients must observe the current database state after a mutation.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') &&
+        (req.headers.authorization || req.path.startsWith('/health/'))) {
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.vary('Authorization');
+    }
+    next();
   });
 
   // Static uploads
