@@ -29,3 +29,24 @@ curl -fsS -H "Authorization: Bearer $token" "$base/profile/me/bp-activity" | nod
 code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/auth/password/request" -H 'Content-Type: application/json' -d '{"email":"ci-smoke@example.invalid"}')
 [[ "$code" == 503 ]]
 echo "Legacy account and BP balance preserved; MariaDB signup, login, profile, BP history, readiness and missing-provider handling passed."
+
+# Cross-client contract: two authenticated sessions read the same database.
+png=$(mktemp --suffix=.png)
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2cAAAAASUVORK5CYII=' | base64 -d > "$png"
+created=$(curl -fsS -H "Authorization: Bearer $token" -F "file=@$png;type=image/png" -F "caption=CI cross-client moment" "$base/moments/upload")
+rm -f "$png"
+moment_id=$(printf '%s' "$created" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s);if(!v.id)process.exit(1);process.stdout.write(v.id)})')
+assert_moment() {
+  local auth="$1" path="$2" expected="$3"
+  curl -fsS -H "Authorization: Bearer $auth" "$base/$path" | MOMENT_ID="$moment_id" EXPECTED="$expected" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s);if(!Array.isArray(v)||v.some(x=>x.id===process.env.MOMENT_ID)!==(process.env.EXPECTED==="yes"))process.exit(1)})'
+}
+assert_moment "$token" "moments/mine" yes
+assert_moment "$token" "moments" no
+assert_moment "$legacy_token" "moments?skip=0&take=40" yes
+curl -fsS -D - -o /dev/null -H "Authorization: Bearer $legacy_token" "$base/moments" | grep -i "^cache-control:.*no-store" >/dev/null
+forbidden=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $legacy_token" "$base/moments/$moment_id")
+[[ "$forbidden" == 403 || "$forbidden" == 404 ]]
+curl -fsS -X DELETE -H "Authorization: Bearer $token" "$base/moments/$moment_id" >/dev/null
+assert_moment "$token" "moments/mine" no
+assert_moment "$legacy_token" "moments?skip=0&take=40" no
+echo "Cross-client Moment publish, visibility, authorization, cache-control and delete passed."
