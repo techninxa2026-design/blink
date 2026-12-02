@@ -27,3 +27,6 @@
 .blink-account-error{color:#b72b20;border-color:#f0b7ab}
 .blink-account-footnote{font-size:12px;line-height:1.5;color:var(--muted);margin-top:20px}
 @media(max-width:480px){.blink-account-page{padding:14px}.blink-account-content{margin-top:25px}.blink-wallet-balance{padding:24px}.blink-account-item{padding:15px}}
+
+.blink-settings-icon{font-size:27px;flex-shrink:0;width:36px;text-align:center}
+.blink-account-item.blink-account-link>div{flex:1;min-width:0}
