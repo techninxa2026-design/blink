@@ -9,6 +9,7 @@ import {
 
 import './App.css';
 import ExplorePage from './ExplorePage';
+import PasswordRecovery from './PasswordRecovery';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
 import './MomentCreative.css';
@@ -105,6 +106,7 @@ type Route =
   | 'Exchange'
   | 'Exchange-post'
   | 'login'
+  | 'recover'
   | 'signup';
 
 const NAV: { label: string; icon: BlinkIconName; path: string }[] = [
@@ -189,6 +191,7 @@ function routeFromPath(path: string): Route {
     '/inbox': 'inbox',
     '/Exchange': 'Exchange',
     '/login': 'login',
+    '/recover': 'recover',
     '/': 'signup',
   };
 
@@ -2583,6 +2586,10 @@ export default function App() {
     );
   }
 
+  if (route === 'recover') {
+    return <PasswordRecovery apiBase={API} onBack={() => goTo('/login')} />;
+  }
+
   // LOGIN / REGISTRATION SCREEN
 
   const isLogin = route === 'login';
@@ -2834,11 +2841,7 @@ export default function App() {
                   <button
                     className="text-link"
                     type="button"
-                    onClick={() =>
-                      setAuthError(
-                        'Password reset is not available yet.',
-                      )
-                    }
+                    onClick={() => goTo('/recover')}
                   >
                     Forgot password?
                   </button>
