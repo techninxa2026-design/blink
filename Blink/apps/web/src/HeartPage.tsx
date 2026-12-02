@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 
 import {
   useCallback,
@@ -115,6 +116,8 @@ export default function HeartPage({
     },
     [],
   );
+
+  useForegroundRefresh(refresh);
 
   useEffect(() => {
     void refresh().catch(err => {

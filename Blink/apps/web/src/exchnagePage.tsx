@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import BlinkLoading from './BlinkLoading';
 import { confirmAction } from './BlinkDialogs';
 import {
@@ -237,6 +238,11 @@ export default function ExchangePage({
       `/Exchange?${query.toString()}`,
     );
   }, [search, kind, mine, page]);
+
+  useForegroundRefresh(async () => {
+    setResult(await load());
+    setError('');
+  }, !loading);
 
   useEffect(() => {
     let cancelled = false;

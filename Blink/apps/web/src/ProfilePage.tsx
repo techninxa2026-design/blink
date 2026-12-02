@@ -1,3 +1,4 @@
+import { startForegroundRefresh } from './foregroundRefresh';
 import BlinkLoading from './BlinkLoading';
 
 import {
@@ -139,6 +140,7 @@ const [deleteError, setDeleteError] = useState('');
         if (!cancelled) {
           setProfile(profileData);
           setMoments(momentsData);
+          setError('');
           if (friendsResponse.ok) setFriends((await friendsResponse.json()) as ProfileFriend[]);
         }
       } catch (err) {
@@ -157,8 +159,10 @@ const [deleteError, setDeleteError] = useState('');
     }
 
     void loadProfile();
+    const stop = startForegroundRefresh(loadProfile);
 
     return () => {
+      stop();
       cancelled = true;
     };
   }, []);

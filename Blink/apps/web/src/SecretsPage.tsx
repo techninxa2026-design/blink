@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 
 import {
   useCallback,
@@ -124,6 +125,8 @@ export default function SecretsPage({
     setPoints(balance.points);
     setReward(balance.correctGuessReward);
   }, []);
+
+  useForegroundRefresh(refresh);
 
   useEffect(() => {
     void refresh().catch(err => {

@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import { confirmAction } from './BlinkDialogs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './BusinessMatchPage.css';
@@ -78,6 +79,10 @@ export default function CreatorDashboardPage({
     setVideoPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
+
+  useForegroundRefresh(async () => {
+    if (profile?.type === 'PROFESSIONAL') setTasks(await taskRequest<CreatorTask[]>('/mine'));
+  }, !loading && !busy && screen === 'dashboard');
 
   function clearEditor() {
     setEditingId(null);

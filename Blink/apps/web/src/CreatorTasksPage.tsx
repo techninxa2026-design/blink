@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import BlinkLoading from './BlinkLoading';
 import { useEffect, useState, type FormEvent } from 'react';
 import './BusinessMatchPage.css';
@@ -55,6 +56,27 @@ export default function CreatorTasksPage({
     }
     return () => { alive = false; };
   }, [taskId, search, page]);
+
+  useForegroundRefresh(async () => {
+    if (taskId) {
+      try {
+        setTask(await taskRequest<CreatorTask>('/' + encodeURIComponent(taskId)));
+        setError('');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Task unavailable.');
+      }
+      return;
+    }
+    const rows: CreatorTask[] = [];
+    let more = false;
+    for (let p = 1; p <= page; p++) {
+      const items = await taskRequest<CreatorTask[]>('?page=' + p + '&q=' + encodeURIComponent(search));
+      rows.push(...items.filter(item => !rows.some(old => old.id === item.id)));
+      more = items.length === 24;
+      if (!more) break;
+    }
+    setTasks(rows); setMore(more); setError('');
+  }, !loading);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

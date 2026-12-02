@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import BlinkLoading from './BlinkLoading';
 import { confirmAction } from './BlinkDialogs';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -76,6 +77,7 @@ export default function IrlPage({ onBack, theme, onToggleTheme }: { onBack: () =
   }, [inboxPlanId, openInbox]);
   const refresh = useCallback(async () => { try { const nextPlans = await request('/irl/plans'); setPlans(nextPlans || []); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Could not load plans.'); } finally { setLoading(false); } }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useForegroundRefresh(refresh);
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!startsAt || !Number.isFinite(new Date(startsAt).getTime()) || new Date(startsAt).getTime() <= Date.now()) {

@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import { confirmAction } from './BlinkDialogs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -59,6 +60,8 @@ export default function ReelsPage({
   const busyMoreRef = useRef(false);
 
   const reel = reels[index] || null;
+  const latestReelId = useRef<string | null>(null);
+  latestReelId.current = reel?.id ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -89,6 +92,28 @@ export default function ReelsPage({
     const video = videoRef.current;
     if (video) { video.muted = muted; void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }
   }, [reel?.id]);
+
+  useForegroundRefresh(async () => {
+    if (loading || busyMoreRef.current || panel || initialReelId) return;
+    busyMoreRef.current = true;
+    try {
+      const rows: Reel[] = [];
+      let next: number | null = 0;
+      do {
+        const page: { items: Reel[]; nextOffset: number | null } =
+          await reelRequest('/reels?skip=' + next);
+        rows.push(...page.items.filter(item => !rows.some(old => old.id === item.id)));
+        const previous = next;
+        next = page.nextOffset;
+        if (next === previous) { next = null; break; }
+      } while (next !== null && rows.length < reels.length);
+      const matching = rows.findIndex(item => item.id === latestReelId.current);
+      setReels(rows);
+      setNextOffset(next);
+      setIndex(old => matching >= 0 ? matching : Math.max(0, Math.min(old, rows.length - 1)));
+      setError('');
+    } finally { busyMoreRef.current = false; }
+  }, !loading && !initialReelId);
 
   async function loadMore() {
     if (nextOffset === null || busyMoreRef.current) return;

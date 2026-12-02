@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 
 import {
   useEffect,
@@ -464,7 +465,7 @@ export default function App() {
 
   // LOAD REAL MOMENTS
 
-  async function loadMoments() {
+  async function loadMoments(silent = false) {
     const access = token();
 
     if (!access) {
@@ -472,8 +473,7 @@ export default function App() {
       return;
     }
 
-    setMomentsLoading(true);
-    setMomentsError('');
+    if (!silent) { setMomentsLoading(true); setMomentsError(''); }
 
     try {
       const response = await fetch(`${API}/moments`, {
@@ -491,15 +491,18 @@ export default function App() {
         );
       }
 
+      if (token() !== access) return;
       setMoments(data as ApiMoment[]);
+      setMomentsError('');
     } catch (error) {
+      if (silent || token() !== access) return;
       setMomentsError(
         error instanceof Error
           ? error.message
           : 'Unable to load Moments.',
       );
     } finally {
-      setMomentsLoading(false);
+      if (!silent && token() === access) setMomentsLoading(false);
     }
   }
 
@@ -572,6 +575,10 @@ export default function App() {
       void loadProfile();
     }
   }, [route]);
+
+  useForegroundRefresh(async () => {
+    if (!momentsLoading) await loadMoments(true);
+  }, route === 'home' && Boolean(token()));
 
   // Reflect verified BP from other sessions without requiring a manual page refresh.
   useEffect(() => {

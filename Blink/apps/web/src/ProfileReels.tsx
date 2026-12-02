@@ -1,3 +1,4 @@
+import { useForegroundRefresh } from './foregroundRefresh';
 import { confirmAction } from './BlinkDialogs';
 import { useEffect, useState } from 'react';
 import { compactReelCount, reelMediaUrl, reelRequest, type Reel } from './reelApi';
@@ -24,6 +25,12 @@ export default function ProfileReels({ userId, owner = false, onOpenReel }: Prop
       }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [userId]);
+
+  useForegroundRefresh(async () => {
+    const path = userId ? '/reels/user/' + encodeURIComponent(userId) : '/reels/mine';
+    setReels(await reelRequest<Reel[]>(path));
+    setError('');
+  }, !loading && !deletingId);
 
   async function remove(reel: Reel) {
     if (!owner || deletingId) return;
