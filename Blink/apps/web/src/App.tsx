@@ -10,6 +10,7 @@ import {
 import './App.css';
 import ExplorePage from './ExplorePage';
 import PasswordRecovery from './PasswordRecovery';
+import { BlinkWalletPage, BlinkNotificationsPage } from './BlinkAccountActivity';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
 import './MomentCreative.css';
@@ -107,6 +108,8 @@ type Route =
   | 'Exchange-post'
   | 'login'
   | 'recover'
+  | 'wallet'
+  | 'notifications'
   | 'signup';
 
 const NAV: { label: string; icon: BlinkIconName; path: string }[] = [
@@ -192,6 +195,8 @@ function routeFromPath(path: string): Route {
     '/Exchange': 'Exchange',
     '/login': 'login',
     '/recover': 'recover',
+    '/wallet': 'wallet',
+    '/notifications': 'notifications',
     '/': 'signup',
   };
 
@@ -1563,6 +1568,25 @@ export default function App() {
     );
   }
 
+  if (route === 'wallet') {
+    return protectedScreen(
+      <BlinkWalletPage
+        apiBase={API} accessToken={token() || ''}
+        theme={theme} onBack={() => goTo('/home')}
+      />, 'BP Wallet',
+    );
+  }
+
+  if (route === 'notifications') {
+    return protectedScreen(
+      <BlinkNotificationsPage
+        apiBase={API} accessToken={token() || ''}
+        theme={theme} onBack={() => goTo('/home')}
+        onOpen={goTo}
+      />, 'Notifications',
+    );
+  }
+
   if (route === 'settings') {
     return protectedScreen(
       <BusinessMatchPage
@@ -1812,6 +1836,14 @@ export default function App() {
               <p className="drawer-label drawer-section-label">
                 YOUR SPACE
               </p>
+
+              <button onClick={() => goTo('/notifications')}>
+                🔔 <span>Notifications</span>
+              </button>
+
+              <button onClick={() => goTo('/wallet')}>
+                ✦ <span>BP Wallet</span>
+              </button>
 
               <button onClick={() => goTo('/settings')}>
                 ⚙️ <span>Settings</span>

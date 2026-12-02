@@ -1,0 +1,29 @@
+.blink-account-page{--bkg:#fff8f3;--surface:#fff;--ink:#281c18;--muted:#756057;--line:#f0dfd3;background:var(--bkg);color:var(--ink);min-height:100vh;padding:20px;font-family:inherit}
+.blink-account-page.dark{--bkg:#151213;--surface:#251e1d;--ink:#fbeae1;--muted:#c1aaa0;--line:#44352f}
+.blink-account-header{max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.blink-account-header button{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:10px 17px;border-radius:12px;cursor:pointer;font-weight:750}
+.blink-account-header img{width:120px;max-height:65px;object-fit:contain}
+.blink-account-content{max-width:750px;margin:36px auto;padding-bottom:45px}
+.blink-account-kicker{color:#e7691c;font-size:11px;letter-spacing:2px;font-weight:800;margin-bottom:8px}
+.blink-account-content h1{font-size:clamp(29px,5vw,43px);letter-spacing:-1.1px;margin:0 0 12px}
+.blink-account-intro{color:var(--muted);line-height:1.5;margin:0 0 25px}
+.blink-wallet-balance{background:linear-gradient(120deg,#302219,#8e4a1c,#eda340);border-radius:25px;color:white;min-height:210px;padding:29px;box-shadow:0 18px 40px #bd66301b;display:flex;flex-direction:column;align-items:flex-start}
+.blink-wallet-balance span{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#ffe8bf}
+.blink-wallet-balance strong{font-size:clamp(35px,8vw,56px);margin:27px 0 10px}
+.blink-wallet-balance p{color:#ffead2;font-size:12px}
+.blink-account-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 17px}
+.blink-account-section-head h2{font-size:20px;margin:0}
+.blink-account-section-head button{background:transparent;color:#e16923;border:1px solid #df7e44;border-radius:12px;padding:9px 14px;font:inherit;font-weight:750;cursor:pointer}
+.blink-account-section-head button:disabled{opacity:.6}
+.blink-account-item{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:19px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--ink);width:100%}
+.blink-account-item h3{font-size:16px;margin:7px 0}
+.blink-account-item small{color:#dc641a;font-size:11px;font-weight:800;letter-spacing:.8px}
+.blink-account-item p{color:var(--muted);font-size:13px;line-height:1.45;margin:5px 0 0}
+.blink-account-item>strong{white-space:nowrap;color:#d9671b}
+.blink-account-link{text-align:left;cursor:pointer;font:inherit}
+.blink-account-link:hover,.blink-account-link:focus-visible{border-color:#e68442}
+.blink-account-link>span{font-size:24px;color:#e16923}
+.blink-account-muted,.blink-account-error{border-radius:13px;padding:17px;background:var(--surface);border:1px solid var(--line);color:var(--muted);line-height:1.5}
+.blink-account-error{color:#b72b20;border-color:#f0b7ab}
+.blink-account-footnote{font-size:12px;line-height:1.5;color:var(--muted);margin-top:20px}
+@media(max-width:480px){.blink-account-page{padding:14px}.blink-account-content{margin-top:25px}.blink-wallet-balance{padding:24px}.blink-account-item{padding:15px}}
