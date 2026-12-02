@@ -46,7 +46,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: Blink/pnpm-lock.yaml
       - name: Install workspace dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
         run: pnpm --dir apps/api exec prisma validate
       - name: Generate Prisma client

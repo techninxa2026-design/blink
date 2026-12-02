@@ -48,7 +48,7 @@ systemctl is-active --quiet "$SERVICE" || die "Blink API is not active before de
 systemctl is-active --quiet mariadb || die "MariaDB is not active."
 systemctl is-active --quiet nginx || die "Nginx is not active."
 node --env-file="$ENV_FILE" -e '
-  const url = new URL(process.env.DATABASE_URL || "");
+  let url; try { url = new URL(process.env.DATABASE_URL || ""); } catch { throw Error("DATABASE_URL is absent or invalid"); }
   if (url.protocol !== "mysql:" || !["127.0.0.1","localhost"].includes(url.hostname)
     || url.pathname !== "/blink_db" || (url.port && url.port !== "3306"))
     throw Error("Database target must be the existing local blink_db on port 3306");
@@ -77,6 +77,7 @@ chown -R "$OWNER:$(id -gn "$OWNER")" "$RELEASE"
 chmod 0755 "$RELEASE" "$WORKSPACE" "$WORKSPACE/apps" "$WORKSPACE/apps/web"
 echo "Building $SHA before stopping the running API..."
 (
+  umask 022
   cd "$WORKSPACE"
   as_owner pnpm install --frozen-lockfile
   as_owner env DATABASE_URL=mysql://compile:compile@127.0.0.1:3306/blink_ci pnpm --dir apps/api exec prisma validate
@@ -86,6 +87,7 @@ echo "Building $SHA before stopping the running API..."
 )
 [[ -f "$NEW_API/dist/main.js" && -f "$WORKSPACE/apps/web/dist/index.html" ]] ||
   die "Build output missing."
+chmod -R a+rX "$WORKSPACE/apps/web/dist"
 # The service may run under a dedicated account; never change existing media ownership.
 SVC_USER=$(systemctl show "$SERVICE" -p User --value)
 SVC_USER="${SVC_USER:-root}"

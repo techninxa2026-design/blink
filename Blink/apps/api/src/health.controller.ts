@@ -2,16 +2,17 @@ import { Controller, Get, Header, ServiceUnavailableException } from '@nestjs/co
 import { PrismaService } from './prisma/prisma.service';
 
 @Controller('health')
-@Header('Cache-Control', 'no-store')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('live')
+  @Header('Cache-Control', 'no-store')
   live() {
     return { status: 'ok' };
   }
 
   @Get('ready')
+  @Header('Cache-Control', 'no-store')
   async ready() {
     try {
       // Check connectivity AND the additive password-recovery schema.
