@@ -10,7 +10,7 @@ import {
 import './App.css';
 import ExplorePage from './ExplorePage';
 import PasswordRecovery from './PasswordRecovery';
-import { BlinkWalletPage, BlinkNotificationsPage } from './BlinkAccountActivity';
+import { BlinkWalletPage, BlinkNotificationsPage, BlinkSettingsPage } from './BlinkAccountActivity';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
 import './MomentCreative.css';
@@ -110,6 +110,7 @@ type Route =
   | 'recover'
   | 'wallet'
   | 'notifications'
+  | 'business-settings'
   | 'signup';
 
 const NAV: { label: string; icon: BlinkIconName; path: string }[] = [
@@ -197,6 +198,7 @@ function routeFromPath(path: string): Route {
     '/recover': 'recover',
     '/wallet': 'wallet',
     '/notifications': 'notifications',
+    '/business-match/settings': 'business-settings',
     '/': 'signup',
   };
 
@@ -1588,6 +1590,16 @@ export default function App() {
   }
 
   if (route === 'settings') {
+    return protectedScreen(
+      <BlinkSettingsPage
+        apiBase={API} accessToken={token() || ''} theme={theme}
+        onBack={() => goTo('/home')} onOpen={goTo}
+        onToggleTheme={toggleTheme} onLogout={logout}
+      />, 'Settings',
+    );
+  }
+
+  if (route === 'business-settings') {
     return protectedScreen(
       <BusinessMatchPage
         onOpenDashboard={(path) => goTo(path)}
