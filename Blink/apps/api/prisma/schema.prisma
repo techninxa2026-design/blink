@@ -56,6 +56,8 @@ model User {
   email        String   @unique
   phoneNumber  String   @unique
   passwordHash String
+  sessionVersion Int @default(0)
+  passwordResetChallenges PasswordResetChallenge[]
   avatarKey    String?
   bio          String?  @db.VarChar(300)
   college      String?  @db.VarChar(160)
@@ -1114,4 +1116,20 @@ model ReelComment {
 
   @@index([reelId, createdAt])
   @@index([parentId])
+}
+
+
+// Single-use emailed password recovery codes, automatically invalid after 15 minutes.
+// Old records may be pruned periodically; do not log codeHash.
+model PasswordResetChallenge {
+  id String @id @default(cuid())
+  userId String
+  codeHash String @db.VarChar(60)
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
