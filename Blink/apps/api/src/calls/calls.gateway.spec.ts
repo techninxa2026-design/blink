@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
 import type { Namespace, Socket } from 'socket.io';
 import type { CallsService } from './calls.service';
+import type { PrismaService } from '../prisma/prisma.service';
 import { CallsGateway } from './calls.gateway';
 
 describe('Call ICE signaling and authorized restart', () => {
@@ -17,7 +18,7 @@ describe('Call ICE signaling and authorized restart', () => {
         return 'socket-b';
       },
     } as unknown as CallsService;
-    const gateway = new CallsGateway(calls, {} as JwtService);
+    const gateway = new CallsGateway(calls, {} as JwtService, {} as PrismaService);
     gateway.server = {
       to(room: string) {
         destinations.push(room);
@@ -31,6 +32,27 @@ describe('Call ICE signaling and authorized restart', () => {
     const client = { id: 'socket-a', data: { userId: 'alice' } } as Socket;
     return { gateway, client, packets, destinations };
   }
+
+
+  it('blocks an old call token after a password reset', async () => {
+    let middleware: ((client: Socket, next: (error?: Error) => void) => void) | undefined;
+    const gateway = new CallsGateway({} as CallsService, {
+      verifyAsync: async () => ({
+        sub: 'alice', email: 'alice@example.com',
+        sv: 0, exp: Math.floor(Date.now() / 1000) + 600,
+      }),
+    } as unknown as JwtService, {
+      user: { findUnique: async () => ({ email: 'alice@example.com', sessionVersion: 1 }) },
+    } as unknown as PrismaService);
+    gateway.afterInit({
+      use: (handler: typeof middleware) => { middleware = handler; },
+    } as unknown as Namespace);
+    const client = { handshake: { auth: { token: 'old-jwt' } }, data: {} } as Socket;
+    const error = await new Promise<Error | undefined>(resolve => {
+      middleware?.(client, resolve);
+    });
+    expect(error?.message).toMatch(/revoked/);
+  });
 
   it('relays valid ICE candidates solely to the active peer socket', () => {
     const { gateway, client, packets, destinations } = fixture();

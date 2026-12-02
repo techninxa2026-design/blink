@@ -9,6 +9,8 @@ import {
 
 import './App.css';
 import ExplorePage from './ExplorePage';
+import PasswordRecovery from './PasswordRecovery';
+import { BlinkWalletPage, BlinkNotificationsPage, BlinkSettingsPage } from './BlinkAccountActivity';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
 import './MomentCreative.css';
@@ -105,6 +107,10 @@ type Route =
   | 'Exchange'
   | 'Exchange-post'
   | 'login'
+  | 'recover'
+  | 'wallet'
+  | 'notifications'
+  | 'business-settings'
   | 'signup';
 
 const NAV: { label: string; icon: BlinkIconName; path: string }[] = [
@@ -189,6 +195,10 @@ function routeFromPath(path: string): Route {
     '/inbox': 'inbox',
     '/Exchange': 'Exchange',
     '/login': 'login',
+    '/recover': 'recover',
+    '/wallet': 'wallet',
+    '/notifications': 'notifications',
+    '/business-match/settings': 'business-settings',
     '/': 'signup',
   };
 
@@ -1560,7 +1570,36 @@ export default function App() {
     );
   }
 
+  if (route === 'wallet') {
+    return protectedScreen(
+      <BlinkWalletPage
+        apiBase={API} accessToken={token() || ''}
+        theme={theme} onBack={() => goTo('/home')}
+      />, 'BP Wallet',
+    );
+  }
+
+  if (route === 'notifications') {
+    return protectedScreen(
+      <BlinkNotificationsPage
+        apiBase={API} accessToken={token() || ''}
+        theme={theme} onBack={() => goTo('/home')}
+        onOpen={goTo}
+      />, 'Notifications',
+    );
+  }
+
   if (route === 'settings') {
+    return protectedScreen(
+      <BlinkSettingsPage
+        apiBase={API} accessToken={token() || ''} theme={theme}
+        onBack={() => goTo('/home')} onOpen={goTo}
+        onToggleTheme={toggleTheme} onLogout={logout}
+      />, 'Settings',
+    );
+  }
+
+  if (route === 'business-settings') {
     return protectedScreen(
       <BusinessMatchPage
         onOpenDashboard={(path) => goTo(path)}
@@ -1809,6 +1848,14 @@ export default function App() {
               <p className="drawer-label drawer-section-label">
                 YOUR SPACE
               </p>
+
+              <button onClick={() => goTo('/notifications')}>
+                🔔 <span>Notifications</span>
+              </button>
+
+              <button onClick={() => goTo('/wallet')}>
+                ✦ <span>BP Wallet</span>
+              </button>
 
               <button onClick={() => goTo('/settings')}>
                 ⚙️ <span>Settings</span>
@@ -2583,6 +2630,10 @@ export default function App() {
     );
   }
 
+  if (route === 'recover') {
+    return <PasswordRecovery apiBase={API} onBack={() => goTo('/login')} />;
+  }
+
   // LOGIN / REGISTRATION SCREEN
 
   const isLogin = route === 'login';
@@ -2834,11 +2885,7 @@ export default function App() {
                   <button
                     className="text-link"
                     type="button"
-                    onClick={() =>
-                      setAuthError(
-                        'Password reset is not available yet.',
-                      )
-                    }
+                    onClick={() => goTo('/recover')}
                   >
                     Forgot password?
                   </button>
