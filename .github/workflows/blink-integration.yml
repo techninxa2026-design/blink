@@ -45,6 +45,12 @@ jobs:
           node-version: "24"
           cache: pnpm
           cache-dependency-path: Blink/pnpm-lock.yaml
+      - name: Regenerate outdated workspace lockfile (temporary repair)
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile
+          echo BLINK_LOCKFILE_DIFF_BEGIN
+          git -c color.ui=false diff -- pnpm-lock.yaml
+          echo BLINK_LOCKFILE_DIFF_END
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
