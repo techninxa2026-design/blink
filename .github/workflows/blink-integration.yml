@@ -35,6 +35,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -45,12 +47,6 @@ jobs:
           node-version: "24"
           cache: pnpm
           cache-dependency-path: Blink/pnpm-lock.yaml
-      - name: Regenerate outdated workspace lockfile (temporary repair)
-        run: |
-          pnpm install --lockfile-only --no-frozen-lockfile
-          echo BLINK_LOCKFILE_DIFF_BEGIN
-          git -c color.ui=false diff -- pnpm-lock.yaml
-          echo BLINK_LOCKFILE_DIFF_END
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
@@ -71,7 +67,22 @@ jobs:
         run: VITE_API_URL=https://api.techninxa.com pnpm --dir apps/web run build
       - name: Validate Linux deployment shell syntax
         run: bash -n deploy/linux/deploy-existing.sh
-      - name: Verify production schema against disposable MariaDB
+      - name: Seed disposable MariaDB using the prior production schema
+        run: |
+          git show 8433e13dcb0c3bd30670e90e82d45608c793f5a8:Blink/apps/api/prisma/schema.prisma > apps/api/prisma/legacy-ci.prisma
+          pnpm --dir apps/api exec prisma db push --schema prisma/legacy-ci.prisma --skip-generate
+          cd apps/api
+          node <<'JS'
+          const { PrismaClient } = require('@prisma/client');
+          const bcrypt = require('bcryptjs');
+          const db = new PrismaClient();
+          (async () => {
+            const hash = await bcrypt.hash('legacy-test-password-123', 12);
+            await db.$executeRaw`INSERT INTO User (id, name, email, phoneNumber, passwordHash, createdAt, updatedAt, blinkPoints) VALUES (${'legacy-ci-user'}, ${'Legacy CI User'}, ${'legacy-ci@example.invalid'}, ${'+8801700000001'}, ${hash}, NOW(), NOW(), 25)`;
+          })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());
+          JS
+          rm prisma/legacy-ci.prisma
+      - name: Verify additive schema upgrade without destructive acceptance
         run: pnpm --dir apps/api exec prisma db push --skip-generate
       - name: Run real MariaDB account and readiness smoke test
         run: bash deploy/linux/ci-smoke.sh
