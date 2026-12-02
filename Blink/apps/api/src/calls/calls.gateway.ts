@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Logger } from '@nestjs/common';
 import type { Namespace, Socket } from 'socket.io';
 import { CallsService } from './calls.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface CallPayload {
   callId?: unknown;
@@ -60,6 +61,7 @@ export class CallsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
   constructor(
     private readonly calls: CallsService,
     private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private room(userId: string): string { return `user:${userId}`; }
@@ -79,13 +81,23 @@ export class CallsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
         return;
       }
       void this.jwt.verifyAsync<{
-        sub: string; email: string; exp: number
-      }>(raw).then(payload => {
+        sub: string; email: string; exp: number; sv?: number
+      }>(raw).then(async payload => {
         if (!payload.sub || !payload.email ||
             !payload.exp || payload.exp * 1000 <= Date.now()) {
           next(new Error('Invalid login session.'));
           return;
         }
+        const account = await this.prisma.user.findUnique({
+          where: { id: payload.sub },
+          select: { email: true, sessionVersion: true },
+        });
+        if (!account || account.email !== payload.email ||
+            account.sessionVersion !== (payload.sv ?? 0)) {
+          next(new Error('Login session has been revoked.'));
+          return;
+        }
+        client.data.sessionVersion = account.sessionVersion;
         client.data.userId = payload.sub;
         client.data.expiresAt = payload.exp * 1000;
         next();
@@ -103,7 +115,23 @@ export class CallsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     const remaining = Number(client.data.expiresAt) - Date.now();
     const expiration = setTimeout(() => client.disconnect(true),
       Math.max(0, remaining));
-    client.once('disconnect', () => clearTimeout(expiration));
+    // Disconnect revoked login sessions even if their call socket is already live.
+    const revalidate = setInterval(() => {
+      void this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { sessionVersion: true },
+      }).then(account => {
+        if (!account || account.sessionVersion !== client.data.sessionVersion) {
+          client.disconnect(true);
+        }
+      }).catch(() => {
+        // A transient database outage must not terminate a live call.
+      });
+    }, 15000);
+    client.once('disconnect', () => {
+      clearTimeout(expiration);
+      clearInterval(revalidate);
+    });
   }
 
   handleDisconnect(client: Socket): void {
