@@ -8,6 +8,7 @@ type PageProps = {
   onBack: () => void;
 };
 type NotificationProps = PageProps & { onOpen: (path: string) => void };
+type SettingsProps = NotificationProps & { onToggleTheme: () => void; onLogout: () => void };
 type RecordData = Record<string, unknown>;
 type Notice = { title: string; description: string; route: string; category: string; time: string };
 
@@ -200,5 +201,37 @@ export function BlinkNotificationsPage(props: NotificationProps) {
       <p>{date(item.time)}</p></div><span aria-hidden="true">→</span>
     </button>)}
     <p className="blink-account-footnote">These updates reflect live service data, not push notifications or a permanent read/unread event history.</p>
+  </PageShell>;
+}
+
+
+export function BlinkSettingsPage(props: SettingsProps) {
+  const options = [
+    { icon: '👤', title: 'My profile', detail: 'Edit how people see you on Blink.', route: '/profile' },
+    { icon: '🤝', title: 'Business profile', detail: 'Manage your Blink Business details.', route: '/business-match/settings' },
+    { icon: '🎯', title: 'Creator dashboard', detail: 'Manage your published tasks and participant reviews.', route: '/creator-dashboard' },
+    { icon: '🔔', title: 'Notifications', detail: 'View actionable requests, messages and invitations.', route: '/notifications' },
+    { icon: '✦', title: 'BP Wallet', detail: 'See your actual Blink Points and recorded rewards.', route: '/wallet' },
+  ];
+  return <PageShell {...props} title="Settings" detail="Your account, appearance and Blink features — all in one place.">
+    <div className="blink-account-section-head"><h2>Account & preferences</h2></div>
+    {options.map(option => <button key={option.title}
+      className="blink-account-item blink-account-link"
+      onClick={() => props.onOpen(option.route)}>
+      <span className="blink-settings-icon" aria-hidden="true">{option.icon}</span>
+      <div><h3>{option.title}</h3><p>{option.detail}</p></div>
+      <span aria-hidden="true">→</span>
+    </button>)}
+    <button className="blink-account-item blink-account-link" onClick={props.onToggleTheme}>
+      <span className="blink-settings-icon" aria-hidden="true">🌓</span>
+      <div><h3>Theme and appearance</h3>
+      <p>Switch to {props.theme === 'light' ? 'dark' : 'light'} mode. Your choice is saved in this browser.</p></div>
+      <span aria-hidden="true">→</span>
+    </button>
+    <button className="blink-account-item blink-account-link" onClick={props.onLogout}>
+      <span className="blink-settings-icon" aria-hidden="true">↪</span>
+      <div><h3>Log out</h3><p>End your Blink session on this browser.</p></div>
+      <span aria-hidden="true">→</span>
+    </button>
   </PageShell>;
 }
