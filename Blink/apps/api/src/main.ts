@@ -64,7 +64,8 @@ async function bootstrap() {
   );
 
   // Start API server
-  await app.listen(process.env.PORT ?? 3000);
+  app.enableShutdownHooks();
+  await app.listen(process.env.PORT ?? 3000, process.env.BIND_HOST || '0.0.0.0');
 }
 
 void bootstrap();

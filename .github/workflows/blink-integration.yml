@@ -12,12 +12,31 @@ jobs:
     defaults:
       run:
         working-directory: Blink
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-only
+          MARIADB_DATABASE: blink_ci
+          MARIADB_USER: blink
+          MARIADB_PASSWORD: blink
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     env:
-      # Compile-time placeholder only. This job never connects to a database.
       DATABASE_URL: mysql://blink:blink@127.0.0.1:3306/blink_ci
+      JWT_SECRET: test-only-ci-jwt-key-not-for-production-0123456789
+      BIND_HOST: 127.0.0.1
+      PORT: 3000
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -29,7 +48,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: Blink/pnpm-lock.yaml
       - name: Install workspace dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
         run: pnpm --dir apps/api exec prisma validate
       - name: Generate Prisma client
@@ -45,4 +64,25 @@ jobs:
       - name: Verify password recovery security and single-use rules
         run: NODE_OPTIONS=--experimental-vm-modules pnpm --dir apps/api exec jest --runInBand src/auth/password-recovery.service.spec.ts
       - name: Compile Vite React frontend
-        run: pnpm --dir apps/web run build
+        run: VITE_API_URL=https://api.techninxa.com pnpm --dir apps/web run build
+      - name: Validate Linux deployment shell syntax
+        run: bash -n deploy/linux/deploy-existing.sh
+      - name: Seed disposable MariaDB using the prior production schema
+        run: |
+          git show 8433e13dcb0c3bd30670e90e82d45608c793f5a8:Blink/apps/api/prisma/schema.prisma > apps/api/prisma/legacy-ci.prisma
+          pnpm --dir apps/api exec prisma db push --schema prisma/legacy-ci.prisma --skip-generate
+          cd apps/api
+          node <<'JS'
+          const { PrismaClient } = require('@prisma/client');
+          const bcrypt = require('bcryptjs');
+          const db = new PrismaClient();
+          (async () => {
+            const hash = await bcrypt.hash('legacy-test-password-123', 12);
+            await db.$executeRaw`INSERT INTO User (id, name, email, phoneNumber, passwordHash, createdAt, updatedAt, blinkPoints) VALUES (${'legacy-ci-user'}, ${'Legacy CI User'}, ${'legacy-ci@example.invalid'}, ${'+8801700000001'}, ${hash}, NOW(), NOW(), 25)`;
+          })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());
+          JS
+          rm prisma/legacy-ci.prisma
+      - name: Verify additive schema upgrade without destructive acceptance
+        run: pnpm --dir apps/api exec prisma db push --skip-generate
+      - name: Run real MariaDB account and readiness smoke test
+        run: bash deploy/linux/ci-smoke.sh
