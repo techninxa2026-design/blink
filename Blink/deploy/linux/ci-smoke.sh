@@ -30,6 +30,15 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/auth/password/requ
 [[ "$code" == 503 ]]
 echo "Legacy account and BP balance preserved; MariaDB signup, login, profile, BP history, readiness and missing-provider handling passed."
 
+# Verify renewal and ensure refresh credentials cannot access protected routes.
+refresh_token=$(printf '%s' "$result" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s);if(!v.refreshToken)process.exit(1);process.stdout.write(v.refreshToken)})')
+renewed=$(curl -fsS -X POST "$base/auth/refresh" -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$refresh_token\"}")
+renewed_token=$(printf '%s' "$renewed" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s);if(!v.accessToken)process.exit(1);process.stdout.write(v.accessToken)})')
+curl -fsS -H "Authorization: Bearer $renewed_token" "$base/profile/me" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).email!=="ci-smoke@example.invalid")process.exit(1)})'
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $refresh_token" "$base/profile/me")" == 401 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/auth/refresh" -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$token\"}")" == 401 ]]
+echo "Session renewal, access/refresh credential separation passed."
+
 # Cross-client contract: two authenticated sessions read the same database.
 png=$(mktemp --suffix=.png)
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2cAAAAASUVORK5CYII=' | base64 -d > "$png"

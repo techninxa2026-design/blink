@@ -29,38 +29,25 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Please log in to continue.');
     }
 
+    let payload: { sub: string; email: string; sv?: number };
     try {
-      const payload = await this.jwtService.verifyAsync<{
-        sub: string;
-        email: string;
-        sv?: number;
-      }>(token);
-
-      if (!payload.sub || !payload.email) {
-        throw new UnauthorizedException('Invalid login token.');
-      }
-
-      // A password recovery immediately invalidates every older JWT.
-      // Legacy tokens with no version are treated as version zero until expiry.
-      const account = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: { email: true, sessionVersion: true },
-      });
-      if (!account || account.email !== payload.email ||
-          account.sessionVersion !== (payload.sv ?? 0)) {
-        throw new UnauthorizedException('Your session has been revoked. Sign in again.');
-      }
-
-      request.user = {
-        userId: payload.sub,
-        email: payload.email,
-      };
-
-      return true;
+      payload = await this.jwtService.verifyAsync(token);
     } catch {
-      throw new UnauthorizedException(
-        'Your login session is invalid or has expired. Please log in again.',
-      );
+      throw new UnauthorizedException('Your login session is invalid or has expired. Please log in again.');
     }
+    if (!payload.sub || !payload.email) {
+      throw new UnauthorizedException('Invalid login token.');
+    }
+    // Database/network failures must not be misreported as a revoked session.
+    const account = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { email: true, sessionVersion: true },
+    });
+    if (!account || account.email !== payload.email ||
+        account.sessionVersion !== (payload.sv ?? 0)) {
+      throw new UnauthorizedException('Your session has been revoked. Sign in again.');
+    }
+    request.user = { userId: payload.sub, email: payload.email };
+    return true;
   }
 }
