@@ -193,6 +193,7 @@ export class SecretsService {
               },
             });
 
+            await tx.blinkNotification.create({data:{userId,category:'secrets',title:'You earned Blink Points',detail:'Your Secret guess was correct.',target:'secrets',entityId:guess.secretId}});
             await tx.user.update({
               where: { id: userId },
               data: {

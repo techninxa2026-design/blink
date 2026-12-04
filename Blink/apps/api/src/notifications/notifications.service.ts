@@ -88,13 +88,16 @@ export class NotificationsService {
       else if(action){
         const plan=await db.irlPlan.findUnique({where:{id:action},select:{creatorId:true,invitations:{where:{status:'ACCEPTED'},select:{recipientId:true}}}});
         if(!plan)return;
-        const invitees=plan.invitations.map(x=>x.recipientId);
+        const invitees=(await db.irlInterest.findMany({where:{planId:action,userId:{in:plan.invitations.map(x=>x.recipientId)}},select:{userId:true}})).map(x=>x.userId);
+        const ownerFriends=await db.friendship.findMany({where:{OR:[{userAId:plan.creatorId,userBId:{in:invitees}},{userBId:plan.creatorId,userAId:{in:invitees}}]},select:{userAId:true,userBId:true}});
+        const activeInvitees=ownerFriends.map(x=>x.userAId===plan.creatorId?x.userBId:x.userAId);
         if(post&&sub==='interest')await emit([plan.creatorId],'irl','Someone is interested in your plan','irl',action);
         if(post&&sub==='invitations')await emit([body?.recipientId],'irl','You were invited to a plan','irl-chat',action);
-        if(post&&['messages','attachments'].includes(sub))await emit([plan.creatorId,...invitees],'irl','New private plan message','irl-chat',action);
-        if(patch&&sub==='location')await emit(invitees,'irl','Meetup location updated','irl',action);
+        if(post&&['messages','attachments'].includes(sub))await emit([plan.creatorId,...activeInvitees],'irl','New private plan message','irl-chat',action);
+        if(patch&&sub==='location')await emit(activeInvitees,'irl','Meetup location updated','irl',action);
       }
     } else if(area==='Exchange'){
+      if(!id&&post&&result?.id)await emit(await friends(),'exchange','A friend published an Exchange post','exchange',result.id);
       if(id&&action==='responses'){
         if(post){const owner=await db.exchangePost.findUnique({where:{id},select:{authorId:true}});await emit([owner?.authorId],'exchange','New Exchange response','exchange',id);}
         if(patch&&last===undefined&&extra==='acknowledge'){const response=await db.exchangeResponse.findUnique({where:{id:sub},select:{authorId:true}});await emit([response?.authorId],'exchange','Your response was acknowledged','exchange',id);}
@@ -108,7 +111,7 @@ export class NotificationsService {
       }
       if(id&&action==='chats'&&!sub&&post){const owner=await db.exchangePost.findUnique({where:{id},select:{authorId:true}});await emit([owner?.authorId],'exchange','New Exchange conversation','exchange',id);}
     } else if(area==='secrets'&&post){
-      if(!id)await emit(await friends(),'secrets','A friend shared a Secret','secrets');
+      if(!id)await emit(await friends(),'secrets','A new Secret is available','secrets',result?.id);
       else if(['guess','react'].includes(action)){const secret=await db.blinkSecret.findUnique({where:{id},select:{creatorId:true}});await emit([secret?.creatorId],'secrets',action==='guess'?'Someone answered your Secret':'New Secret reaction','secrets',id);}
     } else if(area==='business-match'){
       if(id==='requests'&&post){const req=result?.id?await db.businessConnectionRequest.findUnique({where:{id:result.id}}):null;await emit([req?.receiverId],'business','New business connection request','business');}
@@ -117,9 +120,12 @@ export class NotificationsService {
       if(id==='meetings'&&(post||patch)){const meetingId=action||result?.id;const meeting=meetingId?await db.businessMeeting.findUnique({where:{id:meetingId}}):null;await emit([meeting?.organizerId,meeting?.attendeeId],'meeting','Business meeting updated','meetings');}
     } else if(area==='task-participations'&&post&&action==='submit'){
       const task=await db.creatorTask.findUnique({where:{id},select:{creatorId:true}});await emit([task?.creatorId],'tasks','New task submission','task-reviews',id);
+    } else if(area==='creator-tasks'&&post&&!id&&result?.id){
+      const task=await db.creatorTask.findUnique({where:{id:result.id},select:{status:true}});
+      if(task?.status==='PUBLISHED')await emit(await friends(),'tasks','A new Creator Task is available','task',result.id);
     } else if(area==='creator-tasks'&&post&&action==='submissions'&&p[6]==='review'){
       const participation=await db.taskParticipation.findUnique({where:{id:sub},select:{participantId:true}});
-      await emit([participation?.participantId],'tasks','Your task answer was reviewed','task',id);
+      await emit([participation?.participantId],'tasks',result?.awardedBp>0?'Task reviewed and BP awarded':'Your task answer was reviewed','task',id);
     }
   }
 }
