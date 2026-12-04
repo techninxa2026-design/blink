@@ -103,7 +103,7 @@ export default function ReelsPage({
         const page: { items: Reel[]; nextOffset: number | null } =
           await reelRequest('/reels?skip=' + next);
         rows.push(...page.items.filter(item => !rows.some(old => old.id === item.id)));
-        const previous = next;
+        const previous: number | null = next;
         next = page.nextOffset;
         if (next === previous) { next = null; break; }
       } while (next !== null && rows.length < reels.length);
