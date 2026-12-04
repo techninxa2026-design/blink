@@ -13,7 +13,7 @@ export const REELS_ROOT = join(process.cwd(), 'reels-storage');
 export const REEL_VIDEO_DIR = join(REELS_ROOT, 'videos');
 export const REEL_COVER_DIR = join(REELS_ROOT, 'covers');
 export const REEL_MAX_BYTES = 200 * 1024 * 1024;
-const REACTION_EMOJIS = ['❤️','😂','😍','😮','😢','👍','🔥'] as const;
+const REACTION_EMOJIS = ['👍','❤️','🥰','😂','😮','😢','😡','😍','🔥'] as const;
 
 @Injectable()
 export class ReelsService {

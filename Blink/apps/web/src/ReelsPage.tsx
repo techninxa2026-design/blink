@@ -16,7 +16,7 @@ type Props = {
   onCreate: () => void;
   onOpenProfile: (userId: string) => void;
 };
-const REACTIONS = ['❤️','😂','😍','😮','😢','👍','🔥'];
+const REACTIONS = ['👍','❤️','🥰','😂','😮','😢','😡','😍','🔥'];
 const formatTime = (value: string) => {
   const t = new Date(value).getTime();
   if (!Number.isFinite(t)) return '';
