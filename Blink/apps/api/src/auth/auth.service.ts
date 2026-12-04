@@ -4,6 +4,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
@@ -15,6 +17,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -81,6 +84,7 @@ export class AuthService {
 
     return {
       accessToken,
+      refreshToken: await this.jwtService.signAsync({ sub: user.id, sv: user.sessionVersion }, { secret: this.refreshSecret(), expiresIn: '30d', audience: 'blink-session-refresh' }),
       user: {
         id: user.id,
         name: user.name,
@@ -90,5 +94,32 @@ export class AuthService {
         createdAt: user.createdAt,
       },
     };
+  }
+
+  // Separate signing key and audience: refresh credentials cannot authorize API calls.
+  private refreshSecret() {
+    return createHmac('sha256', this.config.getOrThrow<string>('JWT_SECRET'))
+      .update('blink/session-refresh/v1').digest('hex');
+  }
+
+  async refresh(input: unknown) {
+    const token = (input as { refreshToken?: unknown } | null)?.refreshToken;
+    if (typeof token !== 'string' || token.length > 4096) {
+      throw new UnauthorizedException('Sign in again.');
+    }
+    let claims: { sub: string; sv: number };
+    try {
+      claims = await this.jwtService.verifyAsync(token, {
+        secret: this.refreshSecret(), audience: 'blink-session-refresh',
+      });
+    } catch {
+      throw new UnauthorizedException('Your session has expired. Sign in again.');
+    }
+    if (!claims.sub || typeof claims.sv !== 'number') throw new UnauthorizedException('Sign in again.');
+    const user = await this.prisma.user.findUnique({ where: { id: claims.sub } });
+    if (!user || user.sessionVersion !== claims.sv) throw new UnauthorizedException('Your session was revoked.');
+    return { accessToken: await this.jwtService.signAsync({
+      sub: user.id, email: user.email, sv: user.sessionVersion,
+    }) };
   }
 }

@@ -32,6 +32,12 @@ export class AuthController {
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  refresh(@Body() input: unknown) {
+    return this.authService.refresh(input);
+  }
+
   @Post('password/request')
   @HttpCode(HttpStatus.OK)
   requestPasswordRecovery(@Body() dto: RequestPasswordRecoveryDto) {
