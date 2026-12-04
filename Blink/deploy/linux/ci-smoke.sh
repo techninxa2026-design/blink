@@ -125,3 +125,12 @@ curl -fsS -X DELETE -H "Authorization: Bearer $token" "$chat/participants/$legac
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$chat/attachments/$doc")" == 404 ]]
 rm -f "$attachment" "$received"
 echo "IRL plan text, photo, file, invite authorization and removed participant access passed."
+
+# Real notification ledger, read tracking and account isolation.
+notice=$(curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s);const n=v.items.find(x=>x.target==="irl-chat"&&x.title==="You were invited to a plan");if(!n||!v.unreadCount)process.exit(1);console.log(n.id)})')
+curl -fsS -X PATCH -H "Authorization: Bearer $outside" "$base/notifications/$notice/read" >/dev/null
+curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | NOTICE="$notice" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).items.find(x=>x.id===process.env.NOTICE)?.readAt)process.exit(1)})'
+curl -fsS -X PATCH -H "Authorization: Bearer $legacy_token" "$base/notifications/$notice/read" >/dev/null
+curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | NOTICE="$notice" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(!JSON.parse(s).items.find(x=>x.id===process.env.NOTICE)?.readAt)process.exit(1)})'
+curl -fsS -X PATCH -H "Authorization: Bearer $legacy_token" "$base/notifications/read-all" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).unreadCount!==0)process.exit(1)})'
+echo "Notification event, recipient isolation and persistent read tracking passed."

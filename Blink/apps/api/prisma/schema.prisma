@@ -130,6 +130,7 @@ model User {
   heartMessages        BlinkHeartMessage[] @relation("BlinkHeartMessageAuthor")
 
   irlMessages IrlMessage[]
+  notifications BlinkNotification[]
 
   // Blink Business
   creatorTasks            CreatorTask[]
@@ -1140,4 +1141,20 @@ model PasswordResetChallenge {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+model BlinkNotification {
+  id String @id @default(cuid())
+  userId String
+  category String @db.VarChar(40)
+  title String @db.VarChar(160)
+  detail String @db.VarChar(240)
+  target String @db.VarChar(40)
+  entityId String? @db.VarChar(100)
+  secondaryId String? @db.VarChar(100)
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
 }

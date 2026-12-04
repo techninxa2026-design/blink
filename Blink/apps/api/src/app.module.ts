@@ -1,3 +1,7 @@
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { NotificationsService } from './notifications/notifications.service';
+import { NotificationsController } from './notifications/notifications.controller';
+import { NotificationsInterceptor } from './notifications/notifications.interceptor';
 import { ExchangeModule } from './exchange/exchange.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -37,7 +41,7 @@ import { ReelsModule } from './reels/reels.module';
     CreatorTasksModule,
     ReelsModule,
   ],
-  controllers: [AppController, HealthController],
-  providers: [AppService],
+  controllers: [AppController, HealthController, NotificationsController],
+  providers: [AppService, NotificationsService, {provide:APP_INTERCEPTOR,useClass:NotificationsInterceptor}],
 })
 export class AppModule {}

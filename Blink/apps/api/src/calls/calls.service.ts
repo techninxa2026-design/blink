@@ -181,6 +181,7 @@ export class CallsService {
           body: history,
         },
       });
+      if (outcome === 'missed') await tx.blinkNotification.create({data:{userId:call.calleeId,category:'inbox',title:'Missed Blink call',detail:'Open the conversation to call back.',target:'chat',entityId:conversation.id}});
       await tx.conversation.update({
         where: { id: conversation.id },
         data: { updatedAt: new Date(endedAt) },
