@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import './MomentActions.css';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-const EMOJIS = ['❤️', '🧡', '😂', '😮', '🔥', '👏'];
+const EMOJIS = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡', '🧡', '🔥', '👏'];
 const BP_AMOUNTS = [1, 5, 10, 25, 50, 100];
 
 type Comment = {

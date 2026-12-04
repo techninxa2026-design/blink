@@ -15,7 +15,7 @@ const API = (
 ).replace(/\/$/, '');
 
 const EMOJIS = [
-  '❤️', '🧡', '😂', '😮', '🔥', '👏',
+  '👍', '❤️', '🥰', '😂', '😮', '😢', '😡', '🧡', '🔥', '👏',
 ] as const;
 
 type Emoji = (typeof EMOJIS)[number];
