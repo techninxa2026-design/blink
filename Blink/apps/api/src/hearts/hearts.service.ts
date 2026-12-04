@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 
 import { Prisma } from '@prisma/client';
+import { CallsGateway } from '../calls/calls.gateway';
 import { PrismaService } from '../prisma/prisma.service';
 
 const heartInclude = {
@@ -48,6 +49,7 @@ type HeartRecord =
 export class HeartsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly calls: CallsGateway,
   ) {}
 
   // Prevent communication if either user
@@ -411,6 +413,7 @@ export class HeartsService {
           include: heartInclude,
         });
 
+    this.calls.notifyHeartChange(senderId, receiverId);
     return this.project(thread, senderId);
   }
 
@@ -516,6 +519,8 @@ export class HeartsService {
       });
     });
 
+    const updated = await this.load(userId, id);
+    this.calls.notifyHeartChange(updated.senderId, updated.receiverId);
     return this.detail(userId, id);
   }
 
@@ -612,6 +617,8 @@ export class HeartsService {
     });
 
     // Return anonymity-safe data.
+    const updated = await this.load(userId, id);
+    this.calls.notifyHeartChange(updated.senderId, updated.receiverId);
     return this.detail(userId, id);
   }
 
@@ -668,6 +675,8 @@ export class HeartsService {
       );
     }
 
+    // Quiet declines must not leak to the sender through socket timing.
+    this.calls.notifyHeartChange(receiverId, ...(status === 'ACCEPTED' ? [thread.senderId] : []));
     return this.detail(receiverId, id);
   }
 
@@ -712,6 +721,7 @@ export class HeartsService {
       },
     });
 
+    this.calls.notifyHeartChange(senderId, thread.receiverId);
     return this.detail(senderId, id);
   }
 
@@ -764,6 +774,7 @@ export class HeartsService {
       });
     });
 
+    this.calls.notifyHeartChange(receiverId);
     return {
       blocked: true,
     };

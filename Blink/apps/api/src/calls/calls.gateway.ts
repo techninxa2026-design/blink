@@ -65,6 +65,11 @@ export class CallsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
   ) {}
 
   private room(userId: string): string { return `user:${userId}`; }
+
+  // Private invalidation only; all data and reveal rules remain in Hearts REST.
+  notifyHeartChange(...userIds: string[]): void {
+    for (const id of new Set(userIds)) this.server?.to(this.room(id)).emit('hearts-changed', {});
+  }
   private user(client: Socket): string {
     const userId: unknown = client.data.userId;
     if (typeof userId !== 'string' || !userId) throw new Error('Authentication required.');

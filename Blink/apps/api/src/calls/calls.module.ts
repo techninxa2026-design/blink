@@ -19,5 +19,6 @@ import { CallsService } from './calls.service';
   ],
   providers: [CallsService, CallsGateway, JwtAuthGuard],
   controllers: [CallsController],
+  exports: [CallsGateway],
 })
 export class CallsModule {}
