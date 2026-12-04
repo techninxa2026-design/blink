@@ -18,6 +18,7 @@ describe('Blink persistent one-to-one call history', () => {
   function setup(exists = true) {
     const events: Array<Record<string, unknown>> = [];
     const tx = {
+      blinkNotification: {create:jest.fn(async (_args:unknown)=>({id:'notice'}))},
       conversation: {
         findFirst: jest.fn(async () => exists ? { id: 'direct-chat' } : null),
         update: jest.fn(async () => ({ id: 'direct-chat' })),
@@ -48,6 +49,7 @@ describe('Blink persistent one-to-one call history', () => {
       kind: 'audio', outcome: 'missed', durationSeconds: 0,
     });
     expect(tx.conversation.update).toHaveBeenCalledTimes(1);
+    expect(tx.blinkNotification.create).toHaveBeenCalledWith({data:expect.objectContaining({userId:'bob',target:'chat',entityId:'direct-chat'})});
   });
 
   it('stores finished video-call duration from accepted time', async () => {
@@ -71,6 +73,7 @@ describe('Blink persistent one-to-one call history', () => {
     await service.persistOutcome(call, 'missed');
     expect(events).toHaveLength(0);
     expect(tx.message.create).not.toHaveBeenCalled();
+    expect(tx.blinkNotification.create).not.toHaveBeenCalled();
   });
 
   it('retries never duplicate a call event with the same deterministic ID', async () => {
@@ -78,5 +81,6 @@ describe('Blink persistent one-to-one call history', () => {
     tx.message.findUnique.mockImplementation(async () => ({ id: 'blink_call_call-001' }) as never);
     await service.persistOutcome(call, 'missed');
     expect(events).toHaveLength(0);
+    expect(tx.blinkNotification.create).not.toHaveBeenCalled();
   });
 });
