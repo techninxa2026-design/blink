@@ -59,3 +59,37 @@ curl -fsS -X DELETE -H "Authorization: Bearer $token" "$base/moments/$moment_id"
 assert_moment "$token" "moments/mine" no
 assert_moment "$legacy_token" "moments?skip=0&take=40" no
 echo "Cross-client Moment publish, visibility, authorization, cache-control and delete passed."
+
+# Exchange attachments: real authenticated participants, unrelated account,
+# text compatibility, matching bytes and private download authorization.
+json_value() {
+  local key="$1"
+  KEY="$key" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s)[process.env.KEY];if(!v)process.exit(1);process.stdout.write(String(v))})'
+}
+post=$(curl -fsS -H "Authorization: Bearer $token" -F 'title=CI private Exchange' -F 'description=Testing private file and photo attachment access.' -F 'kind=OFFER' "$base/Exchange")
+post_id=$(printf '%s' "$post" | json_value id)
+thread=$(curl -fsS -X POST -H "Authorization: Bearer $legacy_token" "$base/Exchange/$post_id/chats")
+thread_id=$(printf '%s' "$thread" | json_value threadId)
+chat="$base/Exchange/$post_id/chats/$thread_id"
+curl -fsS -H "Authorization: Bearer $legacy_token" -H 'Content-Type: application/json' -d '{"text":"Plain text still works"}' "$chat/messages" >/dev/null
+attachment=$(mktemp)
+received=$(mktemp)
+printf 'Private CI document\n' > "$attachment"
+message=$(curl -fsS -H "Authorization: Bearer $legacy_token" -F "file=@$attachment;filename=proposal.txt" -F 'text=See this document' "$chat/attachments")
+message_id=$(printf '%s' "$message" | json_value id)
+curl -fsS -H "Authorization: Bearer $token" "$chat/attachments/$message_id" > "$received"
+cmp "$attachment" "$received"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$chat/attachments/$message_id")" == 401 ]]
+curl -fsS -X POST "$base/auth/register" -H 'Content-Type: application/json' -d '{"name":"CI Outside Member","email":"outside-ci@example.invalid","phoneNumber":"+8801700000002","password":"test-password-123"}' >/dev/null
+outside=$(curl -fsS -X POST "$base/auth/login" -H 'Content-Type: application/json' -d '{"email":"outside-ci@example.invalid","password":"test-password-123"}' | json_value accessToken)
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $outside" "$chat/attachments/$message_id")" == 403 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $outside" -F "file=@$attachment;filename=outside.txt" "$chat/attachments")" == 403 ]]
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2cAAAAASUVORK5CYII=' | base64 -d > "$attachment"
+photo=$(curl -fsS -H "Authorization: Bearer $token" -F "file=@$attachment;filename=photo.png" "$chat/attachments")
+photo_id=$(printf '%s' "$photo" | json_value id)
+[[ "$(printf '%s' "$photo" | json_value attachmentMime)" == image/png ]]
+curl -fsS -H "Authorization: Bearer $legacy_token" "$chat/attachments/$photo_id" > "$received"
+cmp "$attachment" "$received"
+curl -fsS -H "Authorization: Bearer $token" "$chat/messages" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const m=JSON.parse(s);if(!m.some(x=>x.text==="Plain text still works")||!m.some(x=>x.attachmentName==="proposal.txt")||!m.some(x=>x.attachmentMime==="image/png"))process.exit(1)})'
+rm -f "$attachment" "$received"
+echo "Exchange private file/photo transfer, text compatibility and unauthorized access checks passed."
