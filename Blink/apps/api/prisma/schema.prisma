@@ -577,6 +577,10 @@ model ExchangeChatMessage {
   threadId  String
   senderId  String
   text      String   @db.VarChar(2000)
+  attachmentKey  String? @db.VarChar(80)
+  attachmentName String? @db.VarChar(255)
+  attachmentMime String? @db.VarChar(100)
+  attachmentSize Int?
   createdAt DateTime @default(now())
 
   thread ExchangeThread @relation(fields: [threadId], references: [id], onDelete: Cascade)

@@ -5,6 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile, unlink, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { join } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -190,6 +194,7 @@ export class ExchangeChatService {
           select: {
             id: true,
             name: true,
+            avatarKey: true,
           },
         },
         _count: {
@@ -221,12 +226,16 @@ export class ExchangeChatService {
       select: {
         id: true,
         text: true,
+        attachmentName: true,
+        attachmentMime: true,
+        attachmentSize: true,
         senderId: true,
         createdAt: true,
         sender: {
           select: {
             id: true,
             name: true,
+            avatarKey: true,
           },
         },
       },
@@ -245,6 +254,7 @@ export class ExchangeChatService {
     postId: string,
     threadId: string,
     value: unknown,
+    attachment?: { attachmentKey: string; attachmentName: string; attachmentMime: string; attachmentSize: number },
   ) {
     await this.getAuthorizedThread(
       userId,
@@ -257,7 +267,7 @@ export class ExchangeChatService {
         ? value.trim()
         : '';
 
-    if (text.length < 1 || text.length > 2000) {
+    if ((!attachment && text.length < 1) || text.length > 2000) {
       throw new BadRequestException(
         'Message must be between 1 and 2000 characters.',
       );
@@ -269,12 +279,14 @@ export class ExchangeChatService {
           threadId,
           senderId: userId,
           text,
+          ...attachment,
         },
         include: {
           sender: {
             select: {
               id: true,
               name: true,
+            avatarKey: true,
             },
           },
         },
@@ -289,5 +301,55 @@ export class ExchangeChatService {
 
       return message;
     });
+  }
+
+  private attachmentDirectory() {
+    return join(process.cwd(), 'inbox-storage', 'exchange-private');
+  }
+
+  async sendAttachment(userId: string, postId: string, threadId: string,
+    file: Express.Multer.File | undefined, caption: unknown) {
+    await this.getAuthorizedThread(userId, postId, threadId);
+    if (!file?.buffer?.length || file.size > 10 * 1024 * 1024) {
+      throw new BadRequestException('Choose a file up to 10 MB.');
+    }
+    const data = file.buffer;
+    const hex = data.subarray(0, 12).toString('hex');
+    // Do not trust a client-supplied MIME. Only known raster formats render inline.
+    const mime = hex.startsWith('ffd8ff') ? 'image/jpeg'
+      : hex.startsWith('89504e470d0a1a0a') ? 'image/png'
+      : (data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP') ? 'image/webp'
+      : hex.startsWith('474946383761') || hex.startsWith('474946383961') ? 'image/gif'
+      : 'application/octet-stream';
+    const name = (file.originalname || 'Attachment').replace(/[\\/\x00-\x1f\x7f]/g, '_').slice(0, 240) || 'Attachment';
+    const key = randomUUID();
+    const dir = this.attachmentDirectory();
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const path = join(dir, key);
+    await writeFile(path, data, { flag: 'wx', mode: 0o600 });
+    try {
+      return await this.sendMessage(userId, postId, threadId, caption, {
+        attachmentKey: key, attachmentName: name, attachmentMime: mime, attachmentSize: file.size,
+      });
+    } catch (error) {
+      await unlink(path).catch(() => {});
+      throw error;
+    }
+  }
+
+  async getAttachment(userId: string, postId: string, threadId: string, messageId: string) {
+    await this.getAuthorizedThread(userId, postId, threadId);
+    const item = await this.prisma.exchangeChatMessage.findFirst({
+      where: { id: messageId, threadId },
+      select: { attachmentKey: true, attachmentName: true, attachmentMime: true, attachmentSize: true },
+    });
+    if (!item?.attachmentKey || !/^[a-f0-9-]{36}$/.test(item.attachmentKey)) {
+      throw new NotFoundException('Attachment not found.');
+    }
+    const path = join(this.attachmentDirectory(), item.attachmentKey);
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile()) throw new NotFoundException('Attachment unavailable.');
+    return { stream: createReadStream(path), name: item.attachmentName || 'Attachment',
+      mime: item.attachmentMime || 'application/octet-stream', size: info.size };
   }
 }
