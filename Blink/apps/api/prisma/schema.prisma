@@ -734,6 +734,10 @@ model IrlMessage {
   planId    String
   senderId  String
   text      String   @db.VarChar(2000)
+  attachmentKey  String? @db.VarChar(80)
+  attachmentName String? @db.VarChar(255)
+  attachmentMime String? @db.VarChar(100)
+  attachmentSize Int?
   createdAt DateTime @default(now())
 
   plan   IrlPlan @relation(fields: [planId], references: [id], onDelete: Cascade)

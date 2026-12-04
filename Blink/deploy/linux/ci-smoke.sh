@@ -93,3 +93,35 @@ cmp "$attachment" "$received"
 curl -fsS -H "Authorization: Bearer $token" "$chat/messages" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const m=JSON.parse(s);if(!m.some(x=>x.text==="Plain text still works")||!m.some(x=>x.attachmentName==="proposal.txt")||!m.some(x=>x.attachmentMime==="image/png"))process.exit(1)})'
 rm -f "$attachment" "$received"
 echo "Exchange private file/photo transfer, text compatibility and unauthorized access checks passed."
+
+# Private IRL Plan Chat attachment contract, including revocation.
+legacy_id=$(curl -fsS -H "Authorization: Bearer $legacy_token" "$base/profile/me" | json_value id)
+friend_request=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"receiverId\":\"$legacy_id\"}" "$base/friends/requests" | json_value id)
+curl -fsS -X POST -H "Authorization: Bearer $legacy_token" "$base/friends/requests/$friend_request/accept" >/dev/null
+future=$(node -e 'console.log(new Date(Date.now()+86400000).toISOString())')
+plan=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"title\":\"CI private plan\",\"category\":\"Hangout\",\"startsAt\":\"$future\"}" "$base/irl/plans" | json_value id)
+chat="$base/irl/plans/$plan"
+curl -fsS -H "Authorization: Bearer $legacy_token" -H 'Content-Type: application/json' -d '{"reply":"Interested"}' "$chat/interest" >/dev/null
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $legacy_token" "$chat/messages")" == 403 ]]
+curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"recipientId\":\"$legacy_id\"}" "$chat/invitations" >/dev/null
+curl -fsS -H "Authorization: Bearer $legacy_token" -H 'Content-Type: application/json' -d '{"text":"IRL plain message"}' "$chat/messages" >/dev/null
+attachment=$(mktemp); received=$(mktemp)
+printf 'Private plan document\n' > "$attachment"
+doc=$(curl -fsS -H "Authorization: Bearer $legacy_token" -F "file=@$attachment;filename=agenda.txt" -F 'text=Agenda attached' "$chat/attachments" | json_value id)
+curl -fsS -H "Authorization: Bearer $token" "$chat/attachments/$doc" > "$received"
+cmp "$attachment" "$received"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$chat/attachments/$doc")" == 401 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $outside" "$chat/attachments/$doc")" == 403 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $outside" -F "file=@$attachment" "$chat/attachments")" == 403 ]]
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2cAAAAASUVORK5CYII=' | base64 -d > "$attachment"
+photo=$(curl -fsS -H "Authorization: Bearer $token" -F "file=@$attachment;filename=photo.png" "$chat/attachments")
+photo_id=$(printf '%s' "$photo" | json_value id)
+[[ "$(printf '%s' "$photo" | json_value attachmentMime)" == image/png ]]
+curl -fsS -H "Authorization: Bearer $legacy_token" "$chat/attachments/$photo_id" > "$received"
+cmp "$attachment" "$received"
+curl -fsS -H "Authorization: Bearer $token" "$chat/messages" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const m=JSON.parse(s).messages;if(!m.some(x=>x.text==="IRL plain message")||!m.some(x=>x.attachmentName==="agenda.txt")||!m.some(x=>x.attachmentMime==="image/png"))process.exit(1)})'
+curl -fsS -X DELETE -H "Authorization: Bearer $token" "$chat/participants/$legacy_id" >/dev/null
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $legacy_token" "$chat/attachments/$photo_id")" == 403 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$chat/attachments/$doc")" == 404 ]]
+rm -f "$attachment" "$received"
+echo "IRL plan text, photo, file, invite authorization and removed participant access passed."
