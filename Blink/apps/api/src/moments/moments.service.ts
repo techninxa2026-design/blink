@@ -61,6 +61,13 @@ export class MomentsService {
     }));
   }
 
+  async detail(userId:string,id:string) {
+    const moment=await this.prisma.moment.findFirst({where:{id,type:MomentType.PUBLIC,recipientId:null},
+      include:{sender:{select:{id:true,name:true,avatarKey:true}}}});
+    if(!moment)throw new NotFoundException('Moment is unavailable.');
+    return {...this.formatMoment(moment),sender:moment.sender};
+  }
+
   private validatePage(skip: number, take: number) {
     if (!Number.isSafeInteger(skip) || skip < 0 ||
         !Number.isSafeInteger(take) || take < 1 || take > 100) {

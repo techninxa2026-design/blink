@@ -41,6 +41,7 @@ interface AuthenticatedRequest extends Request {
 @UseGuards(JwtAuthGuard)
 export class MomentsController {
   constructor(private readonly momentsService: MomentsService) {}
+  @Get(':id/detail') detail(@Req() req:AuthenticatedRequest,@Param('id') id:string){return this.momentsService.detail(req.user.userId,id);}
   
 @Post(':id/react')
 react(
