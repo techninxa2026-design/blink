@@ -1,10 +1,10 @@
+import BlinkReactionPicker from './BlinkReactionPicker';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import './MomentActions.css';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-const EMOJIS = ['👍', '❤️', '🥰', '😂', '😮', '😢', '😡', '🧡', '🔥', '👏'];
 const BP_AMOUNTS = [1, 5, 10, 25, 50, 100];
 
 type Comment = {
@@ -128,7 +128,6 @@ export default function MomentActions({
 }: Props) {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
-  const [showEmojis, setShowEmojis] = useState(false);
   const [comment, setComment] = useState('');
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [collapsedThreads, setCollapsedThreads] = useState<Record<string, boolean>>({});
@@ -151,7 +150,7 @@ export default function MomentActions({
     let active = true;
     setActivity(null);
     setPanel(null);
-    setShowEmojis(false);
+
     setComment('');
     setReplyTo(null);
     setCollapsedThreads({});
@@ -175,7 +174,7 @@ export default function MomentActions({
 
   function openPanel(next: Panel): void {
     setPanel(next);
-    setShowEmojis(false);
+
     setError('');
     setNotice('');
   }
@@ -193,7 +192,7 @@ export default function MomentActions({
     try {
       await request(`/moments/${encodeURIComponent(momentId)}/react`, 'POST', { emoji });
       await refresh();
-      setShowEmojis(false);
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Reaction failed.');
     } finally {
@@ -402,53 +401,9 @@ export default function MomentActions({
             <small>Viewers</small>
           </button>
         )}
-        <button
-          type="button"
-          className={`bma-action${myReaction === '❤️' ? ' active' : ''}`}
-          disabled={busy}
-          onClick={() => void react('❤️')}
-          title="Like Moment"
-        >
-          <span className="bma-icon" aria-hidden="true">
-            {myReaction === '❤️' ? '❤️' : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
-                strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 4.7a5.4 5.4 0 0 0-7.7 0L12 5.8l-1.1-1.1a5.4 5.4 0 0 0-7.7 7.7L12 21l8.8-8.6a5.4 5.4 0 0 0 0-7.7Z" /></svg>
-            )}
-          </span>
-          <small>{loading ? '…' : reactionTotal}</small>
-        </button>
-
-        <div className="bma-reaction-wrap">
-          <button
-            type="button"
-            className="bma-action"
-            title="React to Moment"
-            aria-expanded={showEmojis}
-            onClick={() => {
-              setShowEmojis((value) => !value);
-              setPanel(null);
-            }}
-          >
-            <span className="bma-icon">{myReaction && myReaction !== '❤️' ? myReaction : '😊'}</span>
-            <small>React</small>
-          </button>
-          {showEmojis && (
-            <div className="bma-emojis" role="group" aria-label="Choose a reaction">
-              {EMOJIS.map((emoji) => (
-                <button
-                  type="button"
-                  key={emoji}
-                  disabled={busy}
-                  className={myReaction === emoji ? 'selected' : ''}
-                  onClick={() => void react(emoji)}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
+        <BlinkReactionPicker key={momentId} className="bma-action" selected={myReaction} disabled={busy} label="React to Moment" onOpen={()=>setPanel(null)} onSelect={emoji=>void react(emoji)}>
+          <span className="bma-icon">{myReaction||'👍'}</span><small>{loading?'…':reactionTotal||'React'}</small>
+        </BlinkReactionPicker>
         <button type="button" className="bma-action" title="Comments" onClick={() => openPanel('comments')}>
           <span className="bma-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"

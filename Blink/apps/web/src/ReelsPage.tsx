@@ -1,3 +1,4 @@
+import BlinkReactionPicker from './BlinkReactionPicker';
 import { useForegroundRefresh } from './foregroundRefresh';
 import { confirmAction } from './BlinkDialogs';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -16,7 +17,6 @@ type Props = {
   onCreate: () => void;
   onOpenProfile: (userId: string) => void;
 };
-const REACTIONS = ['👍','❤️','🥰','😂','😮','😢','😡','😍','🔥'];
 const formatTime = (value: string) => {
   const t = new Date(value).getTime();
   if (!Number.isFinite(t)) return '';
@@ -46,7 +46,6 @@ export default function ReelsPage({
   const [commentDraft, setCommentDraft] = useState('');
   const [replyTo, setReplyTo] = useState<ReelComment | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
-  const [reactionPicker, setReactionPicker] = useState(false);
   const [friends, setFriends] = useState<ReelFriend[]>([]);
   const [recipients, setRecipients] = useState<string[]>([]);
   const [shareBusy, setShareBusy] = useState(false);
@@ -87,7 +86,7 @@ export default function ReelsPage({
   useEffect(() => {
     if (!reel) return;
     setPanel(null); setComments([]); setReplyTo(null);
-    setReactionPicker(false); setNotice('');
+    setNotice('');
     setPlaying(false);
     const video = videoRef.current;
     if (video) { video.muted = muted; void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }
@@ -153,7 +152,6 @@ export default function ReelsPage({
 
   async function react(emoji: string | null) {
     if (!reel) return;
-    setReactionPicker(false);
     try {
       const result = await reelRequest<{ myReaction: string | null; reactionCount: number }>(
         '/reels/' + encodeURIComponent(reel.id) + '/react','POST',{ emoji },
@@ -306,12 +304,9 @@ export default function ReelsPage({
               <small>♫ Original video audio · {formatTime(reel.createdAt)}</small>
             </div>
             <div className="br-action-rail">
-              <button type="button" aria-label="React to Reel" onClick={() => setReactionPicker((v) => !v)}>
-                <span>{reel.myReaction ?? '♡'}</span><small>{compactReelCount(reel.reactionCount)}</small></button>
-              {reactionPicker && <div className="br-reactions" role="group" aria-label="Choose reaction">
-                {REACTIONS.map((emoji) => <button type="button" key={emoji}
-                  onClick={() => void react(emoji === reel.myReaction ? null : emoji)}>{emoji}</button>)}
-              </div>}
+              <BlinkReactionPicker key={reel.id} selected={reel.myReaction} label="React to Reel" onSelect={emoji=>void react(emoji===reel.myReaction?null:emoji)}>
+                <span>{reel.myReaction??'👍'}</span><small>{reel.reactionCount?compactReelCount(reel.reactionCount):'React'}</small>
+              </BlinkReactionPicker>
               <button type="button" aria-label="Comments" onClick={() => void showComments()}>
                 <span>▤</span><small>{compactReelCount(reel.commentCount)}</small></button>
               <button type="button" aria-label="Share to Blink Inbox" onClick={() => void showShare()}>

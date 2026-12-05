@@ -1,0 +1,10 @@
+.blink-reaction-palette{position:fixed;z-index:2147483000;display:flex;align-items:center;gap:0;box-sizing:border-box;padding:6px 7px;height:60px;background:var(--card-bg,#fff);color:var(--text,#222);border:1px solid var(--border,#ddd);border-radius:34px;box-shadow:0 8px 30px #0004;animation:blink-palette-in .2s cubic-bezier(.2,.8,.2,1);touch-action:none;user-select:none}
+.blink-reaction-palette button{position:relative;flex:1;min-width:0;border:0;background:transparent;padding:0;color:inherit;cursor:pointer;height:46px;font-size:clamp(20px,7vw,32px);display:grid;place-items:center;touch-action:none}
+.blink-reaction-palette button span{display:block;transition:transform .14s ease;transform-origin:center bottom}
+.blink-reaction-palette button.hovered span,.blink-reaction-palette button:focus-visible span{transform:translateY(-10px) scale(1.38)}
+.blink-reaction-palette button[aria-pressed=true] span{filter:drop-shadow(0 2px 4px #ff7300)}
+.blink-reaction-palette small{position:absolute;bottom:calc(100% + 13px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#252525;color:white;padding:5px 8px;border-radius:9px;font-size:11px;font-weight:700}
+.blink-reaction-flight{position:fixed;z-index:2147483001;pointer-events:none;font-size:36px;animation:blink-reaction-fly .34s ease-in-out both}
+@keyframes blink-palette-in{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes blink-reaction-fly{from{transform:translate(-50%,-50%) scale(1.25)}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.blink-reaction-palette,.blink-reaction-flight{animation:none}.blink-reaction-palette button span{transition:none}}

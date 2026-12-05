@@ -417,3 +417,24 @@ button,a,input,select,textarea { scroll-margin:90px; }
 .inbox-composer .inbox-primary-send,.inbox-primary-send { background:var(--ui-action); border-color:var(--ui-action); color:#fff; }
 .br-comment-form button,.br-primary.small,.ct-view-task-button { background:var(--ui-action); color:#fff; border-color:var(--ui-action); }
 .profile-save-button { background:var(--ui-action); color:#fff; }
+
+/* Inbox: reserve space for the composer and compact attachment controls even
+   on short desktop displays, landscape phones and browser zoom. */
+.blink-inbox { box-sizing:border-box; height:100dvh; min-height:0; display:flex; flex-direction:column; padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)); overflow:hidden; }
+.blink-inbox .inbox-topbar { flex:none; height:clamp(48px,9dvh,72px); min-height:0; }
+.blink-inbox .inbox-layout { flex:1 1 auto; height:auto; min-height:0; margin:clamp(6px,2dvh,20px) auto 0; }
+.blink-inbox .inbox-chat { min-height:0; min-width:0; overflow:hidden; }
+.blink-inbox .inbox-chat-header { flex:none; min-height:0; padding:8px 12px; flex-wrap:wrap; }
+.blink-inbox .inbox-messages { flex:1 1 0; min-height:0; overflow:auto; overscroll-behavior:contain; padding:12px; }
+.blink-inbox .inbox-composer { flex:none; padding:6px 10px; min-width:0; }
+.blink-inbox .inbox-composer input { min-width:0; }
+.blink-inbox .inbox-attachment-preview { flex:0 0 auto; display:flex; flex-direction:row; align-items:center; gap:8px; min-width:0; padding:6px 10px; background:var(--ui-surface); }
+.blink-inbox .inbox-attachment-preview img,.blink-inbox .inbox-attachment-preview video { width:clamp(44px,10vw,94px); height:clamp(36px,13dvh,78px); object-fit:contain; flex:none; }
+.blink-inbox .inbox-attachment-heading { flex:1 1 auto; width:auto; min-width:0; }
+.blink-inbox .inbox-attachment-heading strong { font-size:12px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.blink-inbox .inbox-attachment-actions { flex:none; width:auto; gap:6px; }
+.blink-inbox .inbox-attachment-actions .inbox-icon-button { width:36px; height:36px; min-width:36px; min-height:36px; }
+.blink-inbox .inbox-private-message { display:flex; align-items:center; gap:8px; }
+.blink-inbox .inbox-voice-recorder,.blink-inbox .inbox-reply-composer,.blink-inbox .inbox-pinned-bar { flex:none; }
+@media(max-width:420px){.blink-inbox .inbox-attachment-heading{display:none}.blink-inbox .inbox-attachment-preview{justify-content:space-between}.blink-inbox .inbox-chat-header{padding:6px 8px}.blink-inbox .inbox-composer{padding:5px}}
+@media(max-height:520px){.blink-inbox .inbox-chat-header{padding:4px 8px}.blink-inbox .inbox-chat-header .inbox-avatar{width:32px;height:32px}.blink-inbox .inbox-attachment-preview{padding:3px 8px}.blink-inbox .inbox-composer{padding:3px 6px}.blink-inbox .inbox-composer input{min-height:36px;height:36px}.blink-inbox .inbox-composer .inbox-icon-button{min-height:36px;height:36px;min-width:36px;width:36px}.blink-inbox .inbox-layout{margin-top:5px}}

@@ -1,3 +1,4 @@
+import BlinkReactionPicker from './BlinkReactionPicker';
 import { confirmAction } from './BlinkDialogs';
 
 import {
@@ -14,11 +15,6 @@ const API = (
   'http://localhost:3000'
 ).replace(/\/$/, '');
 
-const EMOJIS = [
-  '👍', '❤️', '🥰', '😂', '😮', '😢', '😡', '🧡', '🔥', '👏',
-] as const;
-
-type Emoji = (typeof EMOJIS)[number];
 type Tab = 'comments' | 'bp' | 'share' | null;
 
 type Comment = {
@@ -157,7 +153,6 @@ export default function MomentActions({
   const [notice, setNotice] = useState('');
 
   const [tab, setTab] = useState<Tab>(null);
-  const [emojiPicker, setEmojiPicker] = useState(false);
 
   const [comment, setComment] = useState('');
   const [giftAmount, setGiftAmount] = useState(5);
@@ -194,7 +189,7 @@ export default function MomentActions({
     setError('');
     setNotice('');
     setTab(null);
-    setEmojiPicker(false);
+
 
     void api<Activity>(
       `/moments/${encodeURIComponent(momentId)}/activity`,
@@ -234,12 +229,12 @@ export default function MomentActions({
   }, [momentId]);
 
   useEffect(() => {
-    if (!tab && !emojiPicker) return;
+    if (!tab) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setTab(null);
-        setEmojiPicker(false);
+
       }
     };
 
@@ -247,7 +242,7 @@ export default function MomentActions({
 
     return () =>
       window.removeEventListener('keydown', onKeyDown);
-  }, [tab, emojiPicker]);
+  }, [tab]);
 
   // REAL EMOJI REACTIONS
 
@@ -266,7 +261,7 @@ export default function MomentActions({
       );
 
       await refresh();
-      setEmojiPicker(false);
+
     } catch (e) {
       setError(
         e instanceof Error ? e.message : 'Reaction failed.',
@@ -369,7 +364,7 @@ export default function MomentActions({
 
   async function openShare() {
     setTab('share');
-    setEmojiPicker(false);
+
     setError('');
     setFriendId('');
     setFriends(null);
@@ -448,77 +443,9 @@ export default function MomentActions({
         role="group"
         aria-label="Moment interactions"
       >
-        <button
-          type="button"
-          className={`bma-action ${
-            myReaction === '❤️' ? 'active' : ''
-          }`}
-          aria-label={
-            myReaction === '❤️'
-              ? 'Remove heart reaction'
-              : 'React with heart'
-          }
-          aria-pressed={myReaction === '❤️'}
-          disabled={busy}
-          onClick={() => void react('❤️')}
-        >
-          <span className="bma-action-icon">
-            {myReaction === '❤️' ? '❤️' : '♡'}
-          </span>
-
-          <span>
-            {loading
-              ? '…'
-              : activity?.reactionTotal ?? 0}
-          </span>
-        </button>
-
-        <div className="bma-picker-anchor">
-          <button
-            type="button"
-            className="bma-action"
-            aria-label="Choose a reaction"
-            aria-expanded={emojiPicker}
-            onClick={() => {
-              setEmojiPicker(!emojiPicker);
-              setTab(null);
-            }}
-          >
-            <span className="bma-action-icon">
-              {myReaction && myReaction !== '❤️'
-                ? myReaction
-                : '☺'}
-            </span>
-
-            <span>React</span>
-          </button>
-
-          {emojiPicker && (
-            <div
-              className="bma-emoji-picker"
-              role="group"
-              aria-label="Choose emoji reaction"
-            >
-              {EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  disabled={busy}
-                  aria-label={`React ${emoji}`}
-                  aria-pressed={myReaction === emoji}
-                  title={`${activity?.reactionCounts?.[emoji] ?? 0} reactions`}
-                  className={
-                    myReaction === emoji ? 'chosen' : ''
-                  }
-                  onClick={() => void react(emoji)}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
+        <BlinkReactionPicker key={momentId} className="bma-action" selected={myReaction} disabled={busy} label="React to Moment" onOpen={()=>setTab(null)} onSelect={emoji=>void react(emoji)}>
+          <span className="bma-action-icon">{myReaction||'👍'}</span><span>{loading?'…':activity?.reactionTotal||'React'}</span>
+        </BlinkReactionPicker>
         <button
           type="button"
           className={`bma-action ${
@@ -528,7 +455,7 @@ export default function MomentActions({
           aria-label="Open comments"
           onClick={() => {
             setTab('comments');
-            setEmojiPicker(false);
+
           }}
         >
           <span className="bma-action-icon">💬</span>
@@ -547,7 +474,7 @@ export default function MomentActions({
           aria-expanded={tab === 'bp'}
           onClick={() => {
             setTab('bp');
-            setEmojiPicker(false);
+
           }}
         >
           <span className="bma-action-icon">🧡</span>

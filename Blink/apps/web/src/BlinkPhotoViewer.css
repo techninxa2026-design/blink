@@ -1,0 +1,8 @@
+.blink-photo-dialog{position:fixed;inset:0;margin:auto;width:min(96vw,1200px);height:min(92dvh,950px);max-width:96vw;max-height:92dvh;border:0;border-radius:18px;background:#111;color:#fff;padding:0;overflow:hidden}
+.blink-photo-dialog::backdrop{background:#000c}
+.blink-photo-dialog[open]{display:flex;flex-direction:column}
+.blink-photo-toolbar{display:flex;justify-content:flex-end;gap:8px;padding:10px;flex:none}
+.blink-photo-toolbar button{height:40px;min-width:40px;border:1px solid #ffffff40;background:#333;color:#fff;border-radius:50%;font-size:20px;cursor:pointer}
+.blink-photo-toolbar button:disabled{opacity:.4}
+.blink-photo-stage{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:10px}
+.blink-photo-stage img{object-fit:contain;display:block}

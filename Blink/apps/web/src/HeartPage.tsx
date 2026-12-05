@@ -1,3 +1,4 @@
+import { confirmAction } from './BlinkDialogs';
 import { useForegroundRefresh } from './foregroundRefresh';
 
 import {
@@ -277,6 +278,21 @@ export default function HeartPage({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function deleteHeartMessage(id: string) {
+    if (!detail || busy || !await confirmAction('Delete this sent Heart for both participants? The other messages stay.')) return;
+    await execute(()=>socialApi('/hearts/'+detail.id+'/messages/'+id,'DELETE'),'Heart removed. You can send another to the same person.');
+  }
+
+  async function clearHeartConversation() {
+    if (!detail || busy || !await confirmAction('Clear this conversation for you only? The other participant keeps their history.')) return;
+    setBusy(true);
+    try {
+      await socialApi('/hearts/'+detail.id,'DELETE');
+      setDetail(null);setSelectedId(null);await refresh();setNotice('Conversation cleared for you.');
+    } catch(err){setError(err instanceof Error?err.message:'Could not clear conversation.');}
+    finally{setBusy(false);}
   }
 
   async function sendReply() {
@@ -772,6 +788,7 @@ export default function HeartPage({
                   </small>
                 </div>
 
+                <button type="button" className="bs-danger-ghost" disabled={busy} onClick={()=>void clearHeartConversation()} title="Clear conversation for me">Clear chat</button>
                 {selected.side === 'incoming' &&
                   !selected.blockedByMe && (
                     <button
@@ -876,6 +893,7 @@ export default function HeartPage({
                                 ✎ Edit
                               </button>
                             )}
+                          {heartMessage.fromMe && <button type="button" className="bs-bubble-edit" disabled={busy} onClick={()=>void deleteHeartMessage(heartMessage.id)}>Delete</button>}
                         </div>
                       </>
                     )}

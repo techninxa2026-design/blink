@@ -215,6 +215,7 @@ export default function InboxPage({
   const regularMediaUrlsRef = useRef<Record<string,string>>({});
   const [privateViewer, setPrivateViewer] = useState<{id:string;url:string;type:string;remaining:number}|null>(null);
   const [openingPrivate, setOpeningPrivate] = useState<string|null>(null);
+  const privateOpeningRef = useRef<string|null>(null);
   const openedPrivateRef = useRef<Set<string>>(new Set());
   const [newMessageOpen, setNewMessageOpen] = useState(false);
   const [friendSearch, setFriendSearch] = useState('');
@@ -612,20 +613,26 @@ export default function InboxPage({
   }, []);
 
   async function openPrivateMoment(message: Message) {
-    if(openingPrivate || openedPrivateRef.current.has(message.id) || message.privateOpenedAt) return;
-    // Mark locally immediately so repeated clicks cannot send a second request.
-    openedPrivateRef.current.add(message.id);
+    if(privateOpeningRef.current || openedPrivateRef.current.has(message.id) || message.privateOpenedAt) return;
+    privateOpeningRef.current = message.id;
+    setError('');
     setOpeningPrivate(message.id);
     try {
       const response=await fetch(`${API_URL}/inbox/media/${encodeURIComponent(message.id)}/open`,{
         method:'POST',headers:{Authorization:`Bearer ${getToken()}`},cache:'no-store'
       });
-      if(!response.ok) throw new Error('This Private Moment is unavailable or already opened.');
-      const url=URL.createObjectURL(await response.blob());
+      if(!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(typeof data?.message === 'string' ? data.message : `Unable to open Private Moment (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      if (!blob.size || !/^(image|video)\//.test(blob.type)) throw new Error('The Private Moment media could not be downloaded.');
+      const url=URL.createObjectURL(blob);
+      openedPrivateRef.current.add(message.id);
       setPrivateViewer({id:message.id,url,type:message.mediaType ?? 'image',remaining:5});
       setActive(current=>current?{...current,messages:current.messages.map(m=>m.id===message.id?{...m,privateOpenedAt:new Date().toISOString()}:m)}:current);
     } catch(err) { setError(err instanceof Error ? err.message : 'Could not open Private Moment.'); }
-    finally { setOpeningPrivate(null); }
+    finally { privateOpeningRef.current=null; setOpeningPrivate(null); }
   }
 
   function closePrivateViewer() {
@@ -1040,10 +1047,10 @@ export default function InboxPage({
                       {message.replyToId && !message.unsentAt && <button type="button" className="inbox-reply-quote" onClick={() => jumpToMessage(message.replyToId!)}><strong>↩ Reply</strong><span>{(() => { const source = active.messages.find(m => m.id === message.replyToId); return source ? previewMessage(source) : 'Original message'; })()}</span></button>}
                       {message.unsentAt ? <p className="inbox-unsent">Message unsent</p> : message.mediaKey ? (message.isPrivate ? (
                         <div className="inbox-private-message">
-                          <span>🔒 Private Moment · View once</span>
-                          {message.senderId === currentUserId ? <span>Sent privately</span> : message.privateOpenedAt || openedPrivateRef.current.has(message.id) ? <span>Opened · Unavailable</span> : (
-                            <button type="button" disabled={openingPrivate !== null} onClick={() => void openPrivateMoment(message)}>
-                              {openingPrivate === message.id ? 'Opening…' : 'View Private Moment'}
+                          <span className="inbox-private-status" title="Private Moment · View once" aria-label="Private Moment · View once">🔒</span>
+                          {message.senderId === currentUserId ? <span title="Sent privately" aria-label="Sent privately">✓</span> : message.privateOpenedAt || openedPrivateRef.current.has(message.id) ? <span title="Already opened" aria-label="Already opened">✓</span> : (
+                            <button type="button" className="inbox-icon-button" title="View Private Moment once" aria-label="View Private Moment once" disabled={openingPrivate !== null} onClick={() => void openPrivateMoment(message)}>
+                              {openingPrivate === message.id ? '…' : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>}
                             </button>
                           )}
                         </div>
@@ -1088,16 +1095,16 @@ export default function InboxPage({
 
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden aria-label="Choose photo or video" onChange={event => { const file = event.target.files?.[0]; if (file) chooseMedia(file); }} />
               {selectedMedia && <div className="inbox-attachment-preview">
-                <div className="inbox-attachment-heading"><strong>{selectedMedia.name}</strong><button type="button" className="inbox-icon-button" aria-label="Remove attachment" title="Remove attachment" onClick={clearSelectedMedia}>✕</button></div>
                 {selectedPreview && (selectedMedia.type.startsWith('video/') ? <video src={selectedPreview} controls playsInline /> : <img src={selectedPreview} alt="Selected attachment preview" />)}
+                <div className="inbox-attachment-heading"><strong title={selectedMedia.name}>{selectedMedia.name}</strong></div>
                 <div className="inbox-attachment-actions">
-                  <button type="button" className="inbox-icon-button inbox-private-send" title="Send as Private Moment" aria-label="Send as Private Moment" disabled={sending || Boolean(active.blockedByMe || active.blockedByOther)} onClick={() => void sendSelectedMedia(true)}>🔒<SendIcon /></button>
+                  <button type="button" className="inbox-icon-button" aria-label="Remove attachment" title="Remove attachment" onClick={clearSelectedMedia}>✕</button>
+                  <button type="button" className="inbox-icon-button inbox-private-send" title="Send as Private Moment" aria-label="Send as Private Moment" disabled={sending || Boolean(active.blockedByMe || active.blockedByOther)} onClick={() => void sendSelectedMedia(true)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></button>
                   <button type="button" className="inbox-icon-button inbox-primary-send" title="Send normally" aria-label="Send normally" disabled={sending || Boolean(active.blockedByMe || active.blockedByOther)} onClick={() => void sendSelectedMedia(false)}><SendIcon /></button>
                 </div>
-                <div className="inbox-attachment-labels"><span>Private Moment</span><span>Send normally</span></div>
               </div>}
               {(recording || voiceFile) && <div className="inbox-voice-recorder">
-                {recording ? <><strong>🔴 Recording… {durationLabel(recordSeconds)}</strong><button type="button" onClick={() => finishRecording(true)}>Discard</button><button type="button" onClick={() => finishRecording()}>■ Finish</button></> : <><strong>Voice preview</strong>{voicePreview && <audio src={voicePreview} controls />}<button type="button" onClick={discardVoice}>Discard</button><button type="button" disabled={sending} onClick={() => void sendVoice()}>Send voice <SendIcon /></button></>}
+                {recording ? <><strong>🔴 Recording… {durationLabel(recordSeconds)}</strong><button type="button" onClick={() => finishRecording(true)}>Discard</button><button type="button" onClick={() => finishRecording()}>■ Finish</button></> : <><strong>Voice preview</strong>{voicePreview && <audio src={voicePreview} controls />}<button type="button" onClick={discardVoice}>Discard</button><button type="button" disabled={sending} onClick={() => void sendVoice()} title="Send voice" aria-label="Send voice"><SendIcon /></button></>}
               </div>}
               {replyTo && <div className="inbox-reply-composer"><span><strong>↩ Replying to message</strong><small>{previewMessage(replyTo)}</small></span><button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>✕</button></div>}
               <form className="inbox-composer" onSubmit={(event) => void sendMessage(event)}>
@@ -1115,7 +1122,7 @@ export default function InboxPage({
         <div className="inbox-private-overlay-heading">🔒 Private Moment · View once</div>
         {privateViewer.type === 'video' ? <video src={privateViewer.url} autoPlay playsInline controls={false} disablePictureInPicture onEnded={closePrivateViewer} onPause={event => { if (!event.currentTarget.ended) void event.currentTarget.play().catch(() => closePrivateViewer()); }} onError={closePrivateViewer} /> : <img src={privateViewer.url} alt="Private Moment" draggable={false} />}
         <p>{privateViewer.type === 'image' ? 'Closes automatically after 5 seconds' : 'Plays once without pause controls'}</p>
-        <button type="button" onClick={closePrivateViewer}>Close now</button>
+        <button type="button" aria-label="Close Private Moment" title="Close Private Moment" onClick={closePrivateViewer}>✕</button>
       </div>}
     </main>
   );
