@@ -67,7 +67,7 @@ export class NotificationsService {
         await emit(recipients.filter((x:string)=>allowed.includes(x)),'inbox','A friend shared a Reel','reel',id);
       }
     } else if(area==='inbox'){
-      if(id==='conversations'&&post&&sub==='read')await db.blinkNotification.updateMany({where:{userId:actor,target:'chat',entityId:action,readAt:null,dedupeKey:{not:null}},data:{readAt:new Date(),dedupeKey:null}});
+      if(id==='conversations'&&post&&sub==='read')await db.blinkNotification.updateMany({where:{userId:actor,target:'chat',entityId:action,readAt:null,OR:[{dedupeKey:{not:null}},{title:{in:['New message','New chat attachment','New forwarded message']}}]},data:{readAt:new Date(),dedupeKey:null}});
       if(id==='conversations'&&post&&['messages','media'].includes(sub))await emit(await members(action),'inbox',sub==='media'?'New chat attachment':'New message','chat',action,undefined,'Tap to open the conversation.',true);
       if(id==='messages'&&post&&sub==='reaction'){
         const msg=await db.message.findUnique({where:{id:action},select:{senderId:true,conversationId:true}});
@@ -75,7 +75,9 @@ export class NotificationsService {
         if(msg&&reaction)await emit([msg.senderId],'inbox','Someone reacted to your message','chat',msg.conversationId);
       }
       if(id==='messages'&&post&&sub==='forward'&&Array.isArray(body?.friendIds)){
-        const allowed=await friends();await emit(body.friendIds.filter((x:string)=>allowed.includes(x)),'inbox','New forwarded message','inbox');
+        const sentIds=Array.isArray(result?.messageIds)?result.messageIds.filter((x:unknown):x is string=>typeof x==='string'):[];
+        const sent=await db.message.findMany({where:{id:{in:sentIds},senderId:actor},select:{conversationId:true}});
+        for(const conversationId of new Set(sent.map(x=>x.conversationId)))await emit(await members(conversationId),'inbox','New forwarded message','chat',conversationId,undefined,'Tap to open the conversation.',true);
       }
       if(id==='groups'&&post&&(!action||sub==='members')){
         const conversationId=action||result?.conversationId||result?.id;

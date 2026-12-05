@@ -10,7 +10,6 @@ type PageProps = {
 type NotificationProps = PageProps & { onOpen: (path: string) => void };
 type SettingsProps = NotificationProps & { onToggleTheme: () => void; onLogout: () => void };
 type RecordData = Record<string, unknown>;
-type Notice = { title: string; description: string; route: string; category: string; time: string };
 
 function record(value: unknown): RecordData {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -112,98 +111,77 @@ export function BlinkWalletPage(props: PageProps) {
 }
 
 export function BlinkNotificationsPage(props: NotificationProps) {
-  const get = useBlinkGet(props.apiBase, props.accessToken);
-  const [items, setItems] = useState<Notice[]>([]);
-  const [unavailable, setUnavailable] = useState(0);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState('');
-
-  async function load() {
-    setBusy(true);
-    setError('');
-    const paths = ['/friends/requests/incoming','/inbox','/business-match/requests',
-      '/business-match/meetings','/hearts/incoming','/irl/invitations'];
-    const responses = await Promise.all(paths.map(async path => {
-      try { return await get(path); } catch { return null; }
-    }));
-    const failures = responses.filter(x => x === null).length;
-    setUnavailable(failures);
-    if (failures === responses.length) {
-      setItems([]);
-      setError('Could not load Blink activity. Check your connection and sign in again.');
-      setBusy(false);
-      return;
-    }
-
-    const next: Notice[] = [];
-    const push = (title: string, description: string, route: string, category: string, timestamp: unknown) =>
-      next.push({ title, description, route, category, time: txt(timestamp) });
-    for (const request of rows(responses[0])) {
-      push(txt(record(request.sender).name, 'Someone') + ' sent a friend request',
-        'Accept or decline your connection request.', '/connections', 'Friends', request.createdAt);
-    }
-    for (const chat of rows(responses[1])) {
-      const unread = Number(chat.unreadCount ?? 0);
-      if (!Number.isFinite(unread) || unread <= 0) continue;
-      const author = chat.isGroup === true
-        ? txt(chat.groupName, 'Group conversation') : txt(record(chat.otherUser).name, 'A friend');
-      push(unread + ' unread message' + (unread === 1 ? '' : 's') + ' from ' + author,
-        'Open Inbox to view and reply.', '/inbox', 'Inbox', chat.updatedAt);
-    }
-    for (const request of rows(responses[2])) {
-      if (request.direction !== 'incoming') continue;
-      push('Business connection request',
-        txt(record(request.profile).name, 'A business') + ' wants to connect.',
-        '/business-match', 'Business', request.createdAt);
-    }
-    for (const meeting of rows(responses[3])) {
-      if (meeting.role !== 'attendee' || meeting.status !== 'PENDING') continue;
-      push('Business meeting invitation', txt(meeting.title, 'Meeting') + ' · ' +
-        txt(meeting.counterpartName, 'Business partner'),
-        '/business-dashboard', 'Meeting', meeting.createdAt);
-    }
-    for (const heart of rows(responses[4])) {
-      if (heart.status !== 'PENDING') continue;
-      push('Someone sent you a Blink Heart', 'A private Heart is waiting for your response.',
-        '/hearts', 'Hearts', heart.createdAt);
-    }
-    const now = Date.now();
-    for (const invitation of rows(responses[5])) {
-      const plan = record(invitation.plan);
-      const start = Date.parse(txt(plan.startsAt));
-      if (Number.isFinite(start) && start < now) continue;
-      push('You are invited to an IRL plan', txt(plan.title, 'A Blink meetup') + ' · ' +
-        txt(plan.place, 'Location to be confirmed'), '/irl', 'IRL', invitation.createdAt);
-    }
-    next.sort((a, b) => (Date.parse(b.time) || 0) - (Date.parse(a.time) || 0));
-    setItems(next);
-    setBusy(false);
+  const [items,setItems]=useState<RecordData[]>([]);
+  const [busy,setBusy]=useState(true);
+  const [error,setError]=useState('');
+  const [unread,setUnread]=useState(0);
+  const [cursor,setCursor]=useState('');
+  const [onlyUnread,setOnlyUnread]=useState(false);
+  async function request(path:string,method='GET'){
+    const response=await fetch(props.apiBase+path,{method,headers:{Authorization:'Bearer '+props.accessToken},cache:'no-store'});
+    if(!response.ok)throw Error('Blink service returned HTTP '+response.status);
+    return record(await response.json());
   }
-  useEffect(() => { void load(); }, [props.accessToken, props.apiBase]);
-
-  return <PageShell {...props} title="Notifications" detail="Live requests, unread conversations, invitations, Hearts and upcoming plans.">
-    <div className="blink-account-section-head">
-      <h2>Your updates {busy ? '' : '(' + items.length + ')'}</h2>
-      <button onClick={() => void load()} disabled={busy}>Refresh</button>
+  async function load(more=false,silent=false){
+    if(!silent)setBusy(true);
+    setError('');
+    try{
+      const data=await request('/notifications'+(more&&cursor?'?before='+encodeURIComponent(cursor):''));
+      const next=rows(data.items);
+      setItems(previous=>more?[...previous,...next.filter(x=>!previous.some(y=>y.id===x.id))]:next);
+      setUnread(Number(data.unreadCount||0));setCursor(txt(data.nextCursor));
+    }catch(err){setError(err instanceof Error?err.message:'Unable to load notifications.');}
+    finally{setBusy(false);}
+  }
+  useEffect(()=>{
+    void load();
+    const timer=window.setInterval(()=>{if(!document.hidden)void load(false,true);},6000);
+    return()=>window.clearInterval(timer);
+  },[props.apiBase,props.accessToken]);
+  function destination(item:RecordData){
+    const id=encodeURIComponent(txt(item.entityId));
+    switch(txt(item.target)){
+      case 'chat': return id?'/inbox/'+id:'/inbox';
+      case 'reel': return id?'/reels/'+id:'/reels';
+      case 'exchange':case 'exchange-chat':return id?'/Exchange/'+id:'/Exchange';
+      case 'task':return id?'/tasks/'+id:'/tasks';
+      case 'task-reviews':return id?'/creator-dashboard/reviews/'+id:'/creator-dashboard';
+      case 'heart':return '/hearts';
+      case 'irl':case 'irl-chat':return '/irl';
+      case 'checkins':return '/checkins';
+      case 'secrets':return '/secrets';
+      case 'friends':case 'friend-requests':return '/connections';
+      case 'business':case 'business-chat':return '/business-match';
+      case 'meetings':return '/business-dashboard';
+      case 'inbox':return '/inbox';
+      default:return '/home';
+    }
+  }
+  async function open(item:RecordData){
+    try{if(!item.readAt)await request('/notifications/'+encodeURIComponent(txt(item.id))+'/read','PATCH');}
+    catch(err){setError(err instanceof Error?err.message:'Unable to mark read.');}
+    props.onOpen(destination(item));
+  }
+  async function readAll(){
+    try{await request('/notifications/read-all','PATCH');await load();}
+    catch(err){setError(err instanceof Error?err.message:'Unable to mark read.');}
+  }
+  const visible=items.filter(x=>!onlyUnread||!x.readAt);
+  return <PageShell {...props} title="Notifications" detail="Your activity, private conversations and updates in one place.">
+    <div className="blink-account-section-head"><h2>{unread} unread</h2>
+      <button onClick={()=>setOnlyUnread(v=>!v)} aria-pressed={onlyUnread}>{onlyUnread?'Show all':'Unread only'}</button>
+      <button disabled={unread===0||busy} onClick={()=>void readAll()}>Mark all read</button>
+      <button onClick={()=>void load()} disabled={busy}>Refresh</button>
     </div>
-    {busy && <p className="blink-account-muted" role="status">Loading current activity…</p>}
-    {error && <p className="blink-account-error" role="alert">{error}</p>}
-    {unavailable > 0 && !busy && <p className="blink-account-muted">
-      {unavailable} activity {unavailable === 1 ? 'source is' : 'sources are'} unavailable. Try refreshing.
-    </p>}
-    {!busy && !error && items.length === 0 &&
-      <p className="blink-account-muted">All caught up — no new actionable updates.</p>}
-    {items.map((item, index) => <button className="blink-account-item blink-account-link"
-      onClick={() => props.onOpen(item.route)} key={item.category + item.time + index}>
-      <div><small>{item.category.toUpperCase()}</small>
-      <h3>{item.title}</h3>
-      <p>{item.description}</p>
-      <p>{date(item.time)}</p></div><span aria-hidden="true">→</span>
+    {error&&<p role="alert" className="blink-account-error">{error}</p>}
+    {busy&&!items.length&&<p className="blink-account-muted">Loading notifications…</p>}
+    {!busy&&!visible.length&&!error&&<p className="blink-account-muted">All caught up.</p>}
+    {visible.map(item=><button className="blink-account-item blink-account-link" onClick={()=>void open(item)} key={txt(item.id)}>
+      <div><small>{txt(item.category).toUpperCase()}{item.readAt?'':' · NEW'}</small><h3>{txt(item.title)}</h3><p>{txt(item.detail)}</p><p>{date(txt(item.createdAt))}</p></div><span aria-hidden="true">→</span>
     </button>)}
-    <p className="blink-account-footnote">These updates reflect live service data, not push notifications or a permanent read/unread event history.</p>
+    {cursor&&<button disabled={busy} onClick={()=>void load(true)}>Load older notifications</button>}
   </PageShell>;
 }
-
 
 export function BlinkSettingsPage(props: SettingsProps) {
   const options = [

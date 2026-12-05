@@ -165,6 +165,7 @@ function messageOf(
 }
 
 function routeFromPath(path: string): Route {
+  if (/^\/inbox\/[^/]+$/.test(path)) return 'inbox';
   if (/^\/reels\/[^/]+$/.test(path) && path !== '/reels/create') return 'reel-detail';
   if (/^\/creator-dashboard\/reviews\/[^/]+$/.test(path)) return 'task-reviews';
   if (/^\/tasks\/[^/]+\/participate$/.test(path)) return 'task-participate';
@@ -1494,6 +1495,7 @@ export default function App() {
       <InboxPage
         onBack={() => goTo('/home')}
         initialFriendId={inboxTargetFriendId}
+        initialConversationId={window.location.pathname.match(/^\/inbox\/([^/]+)$/)?.[1]}
         onInitialFriendHandled={() => setInboxTargetFriendId(null)}
         onOpenProfile={openPublicProfile}
         theme={theme}

@@ -67,6 +67,7 @@ type ConversationDetail = {
 type Props = {
   onBack: () => void;
   initialFriendId?: string | null;
+  initialConversationId?: string;
   onInitialFriendHandled?: () => void;
   onOpenProfile: (userId: string) => void;
   theme: 'light' | 'dark';
@@ -165,6 +166,7 @@ export default function InboxPage({
   theme,
   onToggleTheme,
   initialFriendId,
+  initialConversationId,
   onInitialFriendHandled,
 }: Props) {
   const [conversations, setConversations] = useState<
@@ -391,6 +393,10 @@ export default function InboxPage({
     void startConversation(initialFriendId);
     onInitialFriendHandled?.();
   }, [initialFriendId]);
+
+  useEffect(() => {
+    if (initialConversationId) void openConversation(decodeURIComponent(initialConversationId));
+  }, [initialConversationId]);
 
   async function markConversationRead(id: string) {
     try {

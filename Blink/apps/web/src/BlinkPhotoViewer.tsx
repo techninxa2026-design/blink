@@ -12,7 +12,7 @@ export default function BlinkPhotoViewer(){
       const img=event.target;
       if(!(img instanceof HTMLImageElement)||!img.currentSrc||!img.naturalWidth)return;
       // Never bypass the view-once media rules or capture/branding controls.
-      if(img.closest('.inbox-private-overlay,.blink-photo-dialog,[data-no-photo-preview],.bma-root')||/\/branding\/|final\.png(?:\?|$)|blink[-_]?logo/i.test(img.currentSrc))return;
+      if(img.closest('.inbox-private-overlay,.blink-photo-dialog,[data-no-photo-preview]')||/\/branding\/|final\.png(?:\?|$)|blink[-_]?logo/i.test(img.currentSrc))return;
       const action=img.closest<HTMLElement>('button,a,[role="button"]')??undefined;
       event.preventDefault();event.stopPropagation();
       setZoom(1);setPhoto({src:img.currentSrc,alt:img.alt||'Photo',action});

@@ -134,3 +134,48 @@ curl -fsS -X PATCH -H "Authorization: Bearer $legacy_token" "$base/notifications
 curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | NOTICE="$notice" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(!JSON.parse(s).items.find(x=>x.id===process.env.NOTICE)?.readAt)process.exit(1)})'
 curl -fsS -X PATCH -H "Authorization: Bearer $legacy_token" "$base/notifications/read-all" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).unreadCount!==0)process.exit(1)})'
 echo "Notification event, recipient isolation and persistent read tracking passed."
+
+# Private Moment: successful POST returns 200 and actual bytes; a missing
+# file does not consume view-once; an unrelated user cannot claim it.
+direct=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"friendId\":\"$legacy_id\"}" "$base/inbox/conversations" | json_value conversationId)
+chat="$base/inbox/conversations/$direct"
+curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"body":"Notification burst 1"}' "$chat/messages" >/dev/null
+curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"body":"Notification burst 2"}' "$chat/messages" >/dev/null
+attachment=$(mktemp); received=$(mktemp)
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2cAAAAASUVORK5CYII=' | base64 -d > "$attachment"
+private=$(curl -fsS -H "Authorization: Bearer $token" -F 'isPrivate=true' -F "file=@$attachment;filename=private.png;type=image/png" "$chat/media")
+private_id=$(printf '%s' "$private" | json_value id)
+private_key=$(printf '%s' "$private" | json_value mediaKey)
+open_url="$base/inbox/media/$private_id/open"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $outside" "$open_url")" == 403 ]]
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$open_url")" == 403 ]]
+media_path="apps/api/inbox-storage/inbox-private/$private_key"
+mv "$media_path" "$media_path.ci-missing"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 404 ]]
+mv "$media_path.ci-missing" "$media_path"
+[[ "$(curl -sS -o "$received" -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 200 ]]
+cmp "$attachment" "$received"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 403 ]]
+curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | DIRECT="$direct" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).items.filter(x=>x.target==="chat"&&x.entityId===process.env.DIRECT&&!x.readAt).length!==1)process.exit(1)})'
+curl -fsS -X POST -H "Authorization: Bearer $legacy_token" "$chat/read" >/dev/null
+curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"body":"Next notification burst"}' "$chat/messages" >/dev/null
+curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | DIRECT="$direct" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).items.filter(x=>x.target==="chat"&&x.entityId===process.env.DIRECT&&!x.readAt).length!==1)process.exit(1)})'
+rm -f "$attachment" "$received"
+echo "Private Moment missing-file recovery, HTTP 200, one-time viewing and notification burst grouping passed."
+
+# Retract an owned Heart without deleting its conversation or other messages.
+heart=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"receiverId\":\"$legacy_id\",\"text\":\"First CI Heart\"}" "$base/hearts")
+heart_id=$(printf '%s' "$heart" | json_value id)
+first=$(printf '%s' "$heart" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>console.log(JSON.parse(s).messages[0].id))')
+sleep 2.1
+next=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"receiverId\":\"$legacy_id\",\"text\":\"Second CI Heart\"}" "$base/hearts")
+[[ "$(printf '%s' "$next" | json_value id)" == "$heart_id" ]]
+second=$(printf '%s' "$next" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>console.log(JSON.parse(s).messages.find(x=>x.text==="Second CI Heart").id))')
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $legacy_token" "$base/hearts/$heart_id/messages/$second")" == 404 ]]
+curl -fsS -X DELETE -H "Authorization: Bearer $token" "$base/hearts/$heart_id/messages/$second" | FIRST="$first" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const h=JSON.parse(s);if(h.messages.length!==1||h.messages[0].id!==process.env.FIRST)process.exit(1)})'
+third=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "{\"receiverId\":\"$legacy_id\",\"text\":\"Replacement CI Heart\"}" "$base/hearts")
+[[ "$(printf '%s' "$third" | json_value id)" == "$heart_id" ]]
+curl -fsS -X DELETE -H "Authorization: Bearer $token" "$base/hearts/$heart_id" >/dev/null
+curl -fsS -H "Authorization: Bearer $token" "$base/hearts/$heart_id" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).messages.length!==0)process.exit(1)})'
+curl -fsS -H "Authorization: Bearer $legacy_token" "$base/hearts/$heart_id" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const h=JSON.parse(s);if(h.messages.length!==2||h.person!==null)process.exit(1)})'
+echo "Heart ownership, resend, stable thread, per-user clear and anonymity passed."

@@ -34,7 +34,7 @@ const heartInclude = {
       editedAt: true,
     },
     orderBy: {
-      createdAt: 'asc',
+      createdAt: 'desc',
     },
     take: 300,
   },
@@ -127,7 +127,7 @@ export class HeartsService {
       messages: thread.messages.filter(message => {
         const cleared = incoming ? thread.receiverClearedAt : thread.senderClearedAt;
         return !cleared || message.createdAt > cleared;
-      }).map(message => ({
+      }).reverse().map(message => ({
         id: message.id,
         text: message.text,
         createdAt: message.createdAt,
@@ -259,7 +259,7 @@ export class HeartsService {
 
     return threads.filter(thread => {
       const cleared = incoming ? thread.receiverClearedAt : thread.senderClearedAt;
-      return !cleared || thread.updatedAt > cleared;
+      return !cleared || thread.messages.some(message => message.createdAt > cleared);
     }).map(thread =>
       this.project(
         thread,

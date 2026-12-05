@@ -246,7 +246,7 @@ export default function MomentActions({
 
   // REAL EMOJI REACTIONS
 
-  async function react(emoji: Emoji) {
+  async function react(emoji: string) {
     if (busy) return;
 
     setBusy(true);
