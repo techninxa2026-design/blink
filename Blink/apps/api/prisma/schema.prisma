@@ -56,6 +56,7 @@ model User {
   email        String   @unique
   phoneNumber  String   @unique
   passwordHash String
+  firebaseUid  String?  @unique @db.VarChar(128)
   sessionVersion Int @default(0)
   passwordResetChallenges PasswordResetChallenge[]
   avatarKey    String?

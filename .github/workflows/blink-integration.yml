@@ -63,6 +63,8 @@ jobs:
         run: NODE_OPTIONS=--experimental-vm-modules pnpm --dir apps/api exec jest --runInBand src/calls/calls.service.spec.ts src/calls/calls.controller.spec.ts src/calls/calls.gateway.spec.ts src/calls/calls.history.spec.ts
       - name: Verify password recovery security and single-use rules
         run: NODE_OPTIONS=--experimental-vm-modules pnpm --dir apps/api exec jest --runInBand src/auth/password-recovery.service.spec.ts
+      - name: Verify Google credential validation
+        run: NODE_OPTIONS=--experimental-vm-modules pnpm --dir apps/api exec jest --runInBand src/auth/google-identity.spec.ts
       - name: Compile Vite React frontend
         run: VITE_API_URL=https://api.techninxa.com pnpm --dir apps/web run build
       - name: Verify photo popup in headless Chrome

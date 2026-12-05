@@ -1,0 +1,8 @@
+.blink-google-auth{display:grid;gap:12px;margin-top:12px;min-width:0}
+.blink-google-auth .google-button-host{width:100%;min-height:44px;display:flex;justify-content:center}
+.blink-google-auth .is-busy{pointer-events:none;opacity:.55}
+.blink-google-auth .google-completion{display:grid;gap:10px;text-align:left}
+.blink-google-auth .google-completion label:not(.google-terms){display:grid;gap:5px}
+.blink-google-auth .google-completion input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px;border:1px solid #a3a3a3;border-radius:10px;background:transparent;color:inherit}
+.blink-google-auth .google-terms{display:flex;align-items:flex-start;gap:8px}
+.blink-google-auth p{margin:0;font-size:.85rem}

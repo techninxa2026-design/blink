@@ -11,6 +11,7 @@ import {
 import './App.css';
 import ExplorePage from './ExplorePage';
 import PasswordRecovery from './PasswordRecovery';
+import GoogleAuthButton from './GoogleAuthButton';
 import { BlinkWalletPage, BlinkNotificationsPage, BlinkSettingsPage } from './BlinkAccountActivity';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
@@ -2932,6 +2933,18 @@ export default function App() {
                     ? 'Sign in →'
                     : 'Create account →'}
               </button>
+
+              <GoogleAuthButton apiBase={API} disabled={authLoading} dark={theme === 'dark'}
+                onAuthenticated={(data) => {
+                  const storage = rememberMe ? localStorage : sessionStorage;
+                  const otherStorage = rememberMe ? sessionStorage : localStorage;
+                  storage.setItem('blink-access-token', data.accessToken);
+                  otherStorage.removeItem('blink-access-token');
+                  sessionStorage.setItem('blink-user', JSON.stringify(data.user));
+                  setUser(data.user);
+                  setAuthError('');
+                  goTo('/home');
+                }} />
 
               <div className="form-divider">
                 <span />
