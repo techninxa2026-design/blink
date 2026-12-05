@@ -2,6 +2,7 @@
 import {
   ConflictException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -107,7 +108,9 @@ export class AuthService {
   private readonly linkAttempts = new Map<string, { count: number; until: number }>();
 
   async googleLogin(dto: GoogleLoginDto) {
-    const identity = await exchangeGoogleCredential(dto.credential, this.config.getOrThrow<string>('FIREBASE_WEB_API_KEY'));
+    const apiKey = this.config.get<string>('FIREBASE_WEB_API_KEY')?.trim();
+    if (!apiKey) throw new ServiceUnavailableException('Google sign-in is not configured on the server.');
+    const identity = await exchangeGoogleCredential(dto.credential, apiKey);
     const linked = await this.prisma.user.findUnique({ where: { firebaseUid: identity.uid } });
     if (linked) return this.issueSession(linked);
 
