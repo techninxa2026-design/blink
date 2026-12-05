@@ -222,8 +222,11 @@ export class InboxService {
     if (groupForMedia?.isGroup && membership.joinedAt > (await this.prisma.message.findUniqueOrThrow({ where: { id: messageId }, select: { createdAt: true } })).createdAt) throw new ForbiddenException('This media predates your group membership.');
     const original = await this.prisma.message.findUnique({ where: { id: messageId }, select: { createdAt: true, hiddenBy: { where: { userId }, select: { userId: true } } } });
     if (!original || original.hiddenBy.length || (membership.clearedAt && original.createdAt <= membership.clearedAt)) throw new NotFoundException("Media unavailable.");
-    if (message.isPrivate && (message.senderId === userId || !openPrivate)) {
-      throw new ForbiddenException(message.senderId === userId ? 'Private Moments can only be viewed by the recipient.' : 'Use the View Private Moment button.');
+    const isSender = message.senderId === userId;
+    // The sender can review their own attachment via the protected open
+    // endpoint, without creating a recipient view or consuming its claim.
+    if (message.isPrivate && !openPrivate) {
+      throw new ForbiddenException('Use the View Private Moment button.');
     }
     if (!message.isPrivate && openPrivate) throw new BadRequestException('This is not a Private Moment.');
     const folder = message.isPrivate ? 'inbox-private' : 'inbox-media';
@@ -235,7 +238,7 @@ export class InboxService {
     try {
       const info = await handle.stat();
       if (!info.isFile() || info.size === 0) throw new NotFoundException('Media file unavailable. It has not been marked opened.');
-      if (message.isPrivate) {
+      if (message.isPrivate && !isSender) {
         if (groupForMedia?.isGroup) {
           try { await this.prisma.messagePrivateView.create({ data: { messageId, userId } }); }
           catch (error) {

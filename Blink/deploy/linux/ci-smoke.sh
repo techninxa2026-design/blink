@@ -148,7 +148,12 @@ private_id=$(printf '%s' "$private" | json_value id)
 private_key=$(printf '%s' "$private" | json_value mediaKey)
 open_url="$base/inbox/media/$private_id/open"
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $outside" "$open_url")" == 403 ]]
-[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$open_url")" == 403 ]]
+# Sender previews do not consume the recipient's first view, even on repetition.
+for attempt in 1 2; do
+  [[ "$(curl -sS -o "$received" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$open_url")" == 200 ]]
+  cmp "$attachment" "$received"
+done
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $legacy_token" "$base/inbox/media/$private_id")" == 403 ]]
 media_path="apps/api/inbox-storage/inbox-private/$private_key"
 mv "$media_path" "$media_path.ci-missing"
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 404 ]]
@@ -156,6 +161,11 @@ mv "$media_path.ci-missing" "$media_path"
 [[ "$(curl -sS -o "$received" -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 200 ]]
 cmp "$attachment" "$received"
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 403 ]]
+# Owner may reopen after the recipient has consumed the one-time claim.
+[[ "$(curl -sS -o "$received" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$open_url")" == 200 ]]
+cmp "$attachment" "$received"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $legacy_token" "$open_url")" == 403 ]]
+echo "Sender preview before and after recipient view verified."
 curl -fsS -H "Authorization: Bearer $legacy_token" "$base/notifications" | DIRECT="$direct" node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).items.filter(x=>x.target==="chat"&&x.entityId===process.env.DIRECT&&!x.readAt).length!==1)process.exit(1)})'
 curl -fsS -X POST -H "Authorization: Bearer $legacy_token" "$chat/read" >/dev/null
 curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"body":"Next notification burst"}' "$chat/messages" >/dev/null

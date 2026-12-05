@@ -215,7 +215,7 @@ export default function InboxPage({
   const [mediaUrls, setMediaUrls] = useState<Record<string,string>>({});
   const regularMediaPendingRef = useRef<Set<string>>(new Set());
   const regularMediaUrlsRef = useRef<Record<string,string>>({});
-  const [privateViewer, setPrivateViewer] = useState<{id:string;url:string;type:string;remaining:number}|null>(null);
+  const [privateViewer, setPrivateViewer] = useState<{id:string;url:string;type:string;remaining:number;own:boolean}|null>(null);
   const [openingPrivate, setOpeningPrivate] = useState<string|null>(null);
   const privateOpeningRef = useRef<string|null>(null);
   const openedPrivateRef = useRef<Set<string>>(new Set());
@@ -619,7 +619,8 @@ export default function InboxPage({
   }, []);
 
   async function openPrivateMoment(message: Message) {
-    if(privateOpeningRef.current || openedPrivateRef.current.has(message.id) || message.privateOpenedAt) return;
+    const own = Boolean(currentUserId) && message.senderId === currentUserId;
+    if(privateOpeningRef.current || privateViewer || (!own && (openedPrivateRef.current.has(message.id) || message.privateOpenedAt))) return;
     privateOpeningRef.current = message.id;
     setError('');
     setOpeningPrivate(message.id);
@@ -634,9 +635,11 @@ export default function InboxPage({
       const blob = await response.blob();
       if (!blob.size || !/^(image|video)\//.test(blob.type)) throw new Error('The Private Moment media could not be downloaded.');
       const url=URL.createObjectURL(blob);
-      openedPrivateRef.current.add(message.id);
-      setPrivateViewer({id:message.id,url,type:message.mediaType ?? 'image',remaining:5});
-      setActive(current=>current?{...current,messages:current.messages.map(m=>m.id===message.id?{...m,privateOpenedAt:new Date().toISOString()}:m)}:current);
+      setPrivateViewer({id:message.id,url,type:message.mediaType ?? 'image',remaining:5,own});
+      if (!own) {
+        openedPrivateRef.current.add(message.id);
+        setActive(current=>current?{...current,messages:current.messages.map(m=>m.id===message.id?{...m,privateOpenedAt:new Date().toISOString()}:m)}:current);
+      }
     } catch(err) { setError(err instanceof Error ? err.message : 'Could not open Private Moment.'); }
     finally { privateOpeningRef.current=null; setOpeningPrivate(null); }
   }
@@ -646,10 +649,10 @@ export default function InboxPage({
   }
 
   useEffect(()=>{
-    if(!privateViewer || privateViewer.type!=='image') return;
+    if(!privateViewer || privateViewer.own || privateViewer.type!=='image') return;
     const timer=window.setTimeout(()=>closePrivateViewer(),5000);
     return ()=>window.clearTimeout(timer);
-  },[privateViewer?.id,privateViewer?.type]);
+  },[privateViewer?.id,privateViewer?.type,privateViewer?.own]);
 
   useEffect(()=>{
     if(!privateViewer) return;
@@ -1054,8 +1057,8 @@ export default function InboxPage({
                       {message.unsentAt ? <p className="inbox-unsent">Message unsent</p> : message.mediaKey ? (message.isPrivate ? (
                         <div className="inbox-private-message">
                           <span className="inbox-private-status" title="Private Moment · View once" aria-label="Private Moment · View once">🔒</span>
-                          {message.senderId === currentUserId ? <span title="Sent privately" aria-label="Sent privately">✓</span> : message.privateOpenedAt || openedPrivateRef.current.has(message.id) ? <span title="Already opened" aria-label="Already opened">✓</span> : (
-                            <button type="button" className="inbox-icon-button" title="View Private Moment once" aria-label="View Private Moment once" disabled={openingPrivate !== null} onClick={() => void openPrivateMoment(message)}>
+                          {message.senderId !== currentUserId && (message.privateOpenedAt || openedPrivateRef.current.has(message.id)) ? <span title="Already opened" aria-label="Already opened">✓</span> : (
+                            <button type="button" className="inbox-icon-button" title={message.senderId === currentUserId ? 'View sent Private Moment' : 'View Private Moment once'} aria-label={message.senderId === currentUserId ? 'View sent Private Moment' : 'View Private Moment once'} disabled={openingPrivate !== null} onClick={() => void openPrivateMoment(message)}>
                               {openingPrivate === message.id ? '…' : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>}
                             </button>
                           )}
@@ -1125,9 +1128,9 @@ export default function InboxPage({
       </div>
       {forwarding && <div className="inbox-forward-overlay" role="dialog" aria-modal="true" aria-label="Forward message"><div className="inbox-forward-dialog"><div className="inbox-forward-heading"><strong>↪ Forward message</strong><button type="button" onClick={() => setForwarding(null)} aria-label="Close forwarding">✕</button></div><p className="inbox-forward-preview">{previewMessage(forwarding)}</p><strong>Send to</strong><div className="inbox-forward-friends">{forwardFriends.map(friend => <label key={friend.id} className="inbox-select-friend"><UserAvatar user={friend}/><span>{friend.name}</span><input type="checkbox" aria-label={`Select ${friend.name}`} checked={forwardSelected.includes(friend.id)} onChange={event => setForwardSelected(previous => event.target.checked ? [...previous, friend.id] : previous.filter(id => id !== friend.id))} /><span className={`inbox-selection-mark ${forwardSelected.includes(friend.id) ? 'selected' : ''}`}>{forwardSelected.includes(friend.id) ? '✓' : ''}</span></label>)}{forwardFriends.length === 0 && <p>No friends available.</p>}</div><button type="button" className="inbox-forward-submit" disabled={forwardBusy || !forwardSelected.length} onClick={() => void submitForward()}>{forwardBusy ? 'Forwarding…' : `↪ Forward to ${forwardSelected.length}`}</button></div></div>}
       {privateViewer && <div className="inbox-private-overlay" data-no-photo-preview role="dialog" aria-modal="true" aria-label="Private Moment" onContextMenu={event => event.preventDefault()}>
-        <div className="inbox-private-overlay-heading">🔒 Private Moment · View once</div>
-        {privateViewer.type === 'video' ? <video src={privateViewer.url} autoPlay playsInline controls={false} disablePictureInPicture onEnded={closePrivateViewer} onPause={event => { if (!event.currentTarget.ended) void event.currentTarget.play().catch(() => closePrivateViewer()); }} onError={closePrivateViewer} /> : <img src={privateViewer.url} alt="Private Moment" draggable={false} />}
-        <p>{privateViewer.type === 'image' ? 'Closes automatically after 5 seconds' : 'Plays once without pause controls'}</p>
+        <div className="inbox-private-overlay-heading">🔒 {privateViewer.own ? 'Your sent Private Moment' : 'Private Moment · View once'}</div>
+        {privateViewer.type === 'video' ? <video src={privateViewer.url} autoPlay playsInline controls={privateViewer.own} disablePictureInPicture onEnded={privateViewer.own ? undefined : closePrivateViewer} onPause={event => { if (!privateViewer.own && !event.currentTarget.ended) void event.currentTarget.play().catch(() => closePrivateViewer()); }} onError={closePrivateViewer} /> : <img src={privateViewer.url} alt="Private Moment" draggable={false} />}
+        <p>{privateViewer.own ? 'Only your preview. The recipient’s view-once limit is unchanged.' : privateViewer.type === 'image' ? 'Closes automatically after 5 seconds' : 'Plays once without pause controls'}</p>
         <button type="button" aria-label="Close Private Moment" title="Close Private Moment" onClick={closePrivateViewer}>✕</button>
       </div>}
     </main>
