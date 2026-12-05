@@ -1,8 +1,15 @@
-.blink-photo-dialog{position:fixed;inset:0;margin:auto;width:min(96vw,1200px);height:min(92dvh,950px);max-width:96vw;max-height:92dvh;border:0;border-radius:18px;background:#111;color:#fff;padding:0;overflow:hidden}
-.blink-photo-dialog::backdrop{background:#000c}
-.blink-photo-dialog[open]{display:flex;flex-direction:column}
-.blink-photo-toolbar{display:flex;justify-content:flex-end;gap:8px;padding:10px;flex:none}
-.blink-photo-toolbar button{height:40px;min-width:40px;border:1px solid #ffffff40;background:#333;color:#fff;border-radius:50%;font-size:20px;cursor:pointer}
-.blink-photo-toolbar button:disabled{opacity:.4}
-.blink-photo-stage{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:10px}
-.blink-photo-stage img{object-fit:contain;display:block}
+img[data-blink-photo="true"] { cursor: zoom-in; }
+img[data-blink-photo-keyboard="true"]:focus-visible { outline: 2px solid #ef6500; outline-offset: 2px; }
+.blink-photo-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(96vw,1200px); height:min(94dvh,950px); max-width:96vw; max-height:94dvh; border:0; border-radius:18px; background:#111; color:#fff; padding:0; overflow:hidden; }
+.blink-photo-dialog::backdrop { background:#000d; }
+.blink-photo-dialog[open] { display:flex; flex-direction:column; animation:blink-photo-in .18s ease-out; }
+.blink-photo-toolbar { display:flex; justify-content:flex-end; gap:8px; padding:10px; flex:none; }
+.blink-photo-toolbar button { height:42px; min-width:42px; border:1px solid #ffffff40; background:#333; color:#fff; border-radius:50%; font-size:20px; cursor:pointer; }
+.blink-photo-toolbar button:disabled { opacity:.4; cursor:default; }
+.blink-photo-stage { flex:1 1 0; min-height:0; min-width:0; box-sizing:border-box; overflow:auto; display:flex; align-items:center; justify-content:center; padding:10px; }
+.blink-photo-stage img { object-fit:contain; display:block; max-width:100%; max-height:100%; width:auto; height:auto; flex:none; cursor:zoom-in; }
+.blink-photo-stage[data-zoomed="true"] { display:block; }
+.blink-photo-stage[data-zoomed="true"] img { cursor:zoom-out; }
+@keyframes blink-photo-in { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+@media(prefers-reduced-motion:reduce) { .blink-photo-dialog[open] { animation:none; } }
+@media(max-width:600px) { .blink-photo-dialog { width:100vw; height:100dvh; max-width:100vw; max-height:100dvh; border-radius:0; } }

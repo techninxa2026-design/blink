@@ -1,0 +1,38 @@
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import BlinkPhotoViewer from '../src/BlinkPhotoViewer';
+const photo='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="orange"/></svg>');
+let original=0;
+const root=createRoot(document.getElementById('root')!);
+flushSync(()=>root.render(<><button id="original" onClick={()=>original++}><img id="card" src={photo} alt="Moment" /></button><img id="plain" src={photo} alt="Avatar"/><div data-no-photo-preview><img id="excluded" src={photo} alt="Excluded"/></div><BlinkPhotoViewer/></>));
+const wait=()=>new Promise<void>(resolve=>setTimeout(resolve,80));
+const assert=(value:unknown,message:string)=>{if(!value)throw Error(message);};
+const click=(id:string)=>document.getElementById(id)!.click();
+const modal=()=>document.querySelector<HTMLDialogElement>('.blink-photo-dialog')!;
+const control=(label:string)=>modal().querySelector<HTMLButtonElement>('button[aria-label="'+label+'"]')!;
+async function run(){
+  await wait();
+  click('card'); await wait();
+  assert(modal().open && modal().getBoundingClientRect().height>0,'Moment photo did not open visibly');
+  assert(original===0,'Original action ran before preview');
+  assert(modal().querySelector('img')?.src===photo,'Wrong image');
+  control('Zoom in').click();await wait();
+  assert(modal().querySelector('[data-zoomed="true"]'),'Zoom did not update');
+  control('Open original item').click();await wait();
+  assert(!modal().open && original===1,'Original action not preserved');
+  click('plain');await wait();
+  assert(modal().open,'Avatar photo did not open');
+  control('Close photo').click();await wait();
+  assert(!modal().open,'Close did not work');
+  click('excluded');await wait();
+  assert(!modal().open,'Excluded image opened');
+  const privateView=document.createElement('div');privateView.className='inbox-private-overlay';
+  const image=document.createElement('img');image.src=photo;privateView.append(image);document.body.append(privateView);
+  image.click();await wait();assert(!modal().open,'Private photo opened in general viewer');privateView.remove();
+  const late=document.createElement('img');late.src=photo;late.alt='Late photo';document.body.append(late);await wait();
+  late.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await wait();
+  assert(modal().open,'Dynamically inserted photo not keyboard accessible');
+  control('Close photo').click();await wait();
+  document.body.dataset.result='passed';
+}
+run().catch(error=>{document.body.dataset.result='failed';document.body.append(String(error));});
