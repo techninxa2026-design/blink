@@ -124,7 +124,10 @@ export class HeartsService {
       createdAt: thread.createdAt,
       updatedAt: thread.updatedAt,
 
-      messages: thread.messages.map(message => ({
+      messages: thread.messages.filter(message => {
+        const cleared = incoming ? thread.receiverClearedAt : thread.senderClearedAt;
+        return !cleared || message.createdAt > cleared;
+      }).map(message => ({
         id: message.id,
         text: message.text,
         createdAt: message.createdAt,
@@ -254,7 +257,10 @@ export class HeartsService {
       blocks.map(block => block.blockedId),
     );
 
-    return threads.map(thread =>
+    return threads.filter(thread => {
+      const cleared = incoming ? thread.receiverClearedAt : thread.senderClearedAt;
+      return !cleared || thread.updatedAt > cleared;
+    }).map(thread =>
       this.project(
         thread,
         userId,
@@ -778,5 +784,30 @@ export class HeartsService {
     return {
       blocked: true,
     };
+  }
+
+  // Retract only your own sent Heart message. The unique pair and remaining
+  // conversation survive, so the same recipient can receive another Heart.
+  async deleteMessage(userId: string, threadId: string, messageId: string) {
+    const thread = await this.load(userId, threadId);
+    const removed = await this.prisma.blinkHeartMessage.deleteMany({
+      where: { id: messageId, threadId, authorId: userId },
+    });
+    if (!removed.count) throw new NotFoundException('Your Heart message was not found.');
+    this.calls.notifyHeartChange(thread.senderId, thread.receiverId);
+    return this.detail(userId, threadId);
+  }
+
+  // Clear only this user's view; preserve the other participant's history and
+  // the established identity/acceptance state.
+  async clearConversation(userId: string, threadId: string) {
+    const thread = await this.load(userId, threadId);
+    const now = new Date();
+    await this.prisma.blinkHeartThread.update({where:{id:threadId},data:{
+      ...(thread.senderId === userId ? {senderClearedAt:now} : {receiverClearedAt:now}),
+      updatedAt:thread.updatedAt,
+    }});
+    this.calls.notifyHeartChange(userId);
+    return { cleared: true };
   }
 }

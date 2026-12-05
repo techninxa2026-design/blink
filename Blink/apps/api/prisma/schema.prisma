@@ -699,6 +699,8 @@ model BlinkHeartThread {
   receiverId     String
   status         BlinkHeartStatus @default(PENDING)
   senderRevealed Boolean          @default(false)
+  senderClearedAt DateTime?
+  receiverClearedAt DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -1154,6 +1156,7 @@ model BlinkNotification {
   secondaryId String? @db.VarChar(100)
   createdAt DateTime @default(now())
   readAt DateTime?
+  dedupeKey String? @unique @db.VarChar(64)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
   @@index([userId, readAt])

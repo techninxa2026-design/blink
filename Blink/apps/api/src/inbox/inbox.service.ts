@@ -6,7 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { createReadStream, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { Prisma } from '@prisma/client';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { StreamableFile } from '@nestjs/common';
@@ -220,22 +222,36 @@ export class InboxService {
     if (groupForMedia?.isGroup && membership.joinedAt > (await this.prisma.message.findUniqueOrThrow({ where: { id: messageId }, select: { createdAt: true } })).createdAt) throw new ForbiddenException('This media predates your group membership.');
     const original = await this.prisma.message.findUnique({ where: { id: messageId }, select: { createdAt: true, hiddenBy: { where: { userId }, select: { userId: true } } } });
     if (!original || original.hiddenBy.length || (membership.clearedAt && original.createdAt <= membership.clearedAt)) throw new NotFoundException("Media unavailable.");
-    if (message.isPrivate) {
-      if (message.senderId === userId) throw new ForbiddenException('Private Moments can only be viewed by the recipient.');
-      if (!openPrivate) throw new ForbiddenException('Use the View Private Moment button.');
-      const group = await this.prisma.conversation.findUnique({ where: { id: message.conversationId }, select: { isGroup: true } });
-      if (group?.isGroup) {
-        try { await this.prisma.messagePrivateView.create({ data: { messageId, userId } }); }
-        catch { throw new ForbiddenException('This Private Moment has already been opened.'); }
-      } else {
-        const claimed = await this.prisma.message.updateMany({ where: { id: messageId, privateOpenedAt: null }, data: { privateOpenedAt: new Date() } });
-        if (claimed.count !== 1) throw new ForbiddenException('This Private Moment has already been opened.');
-      }
-    } else if (openPrivate) throw new BadRequestException('This is not a Private Moment.');
+    if (message.isPrivate && (message.senderId === userId || !openPrivate)) {
+      throw new ForbiddenException(message.senderId === userId ? 'Private Moments can only be viewed by the recipient.' : 'Use the View Private Moment button.');
+    }
+    if (!message.isPrivate && openPrivate) throw new BadRequestException('This is not a Private Moment.');
     const folder = message.isPrivate ? 'inbox-private' : 'inbox-media';
-    const filePath = join(process.cwd(), 'inbox-storage', folder, message.mediaKey);
-    if (!existsSync(filePath)) throw new NotFoundException('Media file unavailable.');
-    return { stream: createReadStream(filePath), mime: message.mediaMime || 'application/octet-stream' };
+    let filePath = join(process.cwd(), 'inbox-storage', folder, message.mediaKey);
+    // Older multipart clients could send the private flag after the file.
+    if (message.isPrivate && !existsSync(filePath)) filePath = join(process.cwd(), 'inbox-storage', 'inbox-media', message.mediaKey);
+    const handle = await open(filePath, 'r').catch(() => null);
+    if (!handle) throw new NotFoundException('Media file unavailable. It has not been marked opened.');
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size === 0) throw new NotFoundException('Media file unavailable. It has not been marked opened.');
+      if (message.isPrivate) {
+        if (groupForMedia?.isGroup) {
+          try { await this.prisma.messagePrivateView.create({ data: { messageId, userId } }); }
+          catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ForbiddenException('This Private Moment has already been opened.');
+            throw error;
+          }
+        } else {
+          const claimed = await this.prisma.message.updateMany({ where: { id: messageId, privateOpenedAt: null, unsentAt: null }, data: { privateOpenedAt: new Date() } });
+          if (claimed.count !== 1) throw new ForbiddenException('This Private Moment has already been opened.');
+        }
+      }
+      return { stream: handle.createReadStream(), mime: message.mediaMime || 'application/octet-stream', size: info.size };
+    } catch (error) {
+      await handle.close();
+      throw error;
+    }
   }
 
 

@@ -2,6 +2,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -176,5 +177,15 @@ export class HeartsController {
       req.user.userId,
       id,
     );
+  }
+
+  @Delete(':id/messages/:messageId')
+  removeMessage(@Req() req:AuthRequest,@Param('id') id:string,@Param('messageId') messageId:string) {
+    return this.service.deleteMessage(req.user.userId,id,messageId);
+  }
+
+  @Delete(':id')
+  clear(@Req() req:AuthRequest,@Param('id') id:string) {
+    return this.service.clearConversation(req.user.userId,id);
   }
 }

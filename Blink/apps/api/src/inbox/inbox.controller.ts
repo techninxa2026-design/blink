@@ -1,6 +1,8 @@
 
 import {
   Body,
+  HttpCode,
+  StreamableFile,
   Delete,
   Patch,
   Res,
@@ -183,19 +185,22 @@ export class InboxController {
   }
 
   @Get('media/:messageId')
-  async media(@Req() req: AuthenticatedRequest, @Param('messageId') messageId: string, @Res() res: Response) {
+  async media(@Req() req: AuthenticatedRequest, @Param('messageId') messageId: string, @Res({ passthrough: true }) res: Response) {
     const result = await this.inboxService.getMedia(req.user.userId, messageId, false);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', result.mime);
-    result.stream.pipe(res);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(result.stream, { type: result.mime, length: result.size });
   }
 
   @Post('media/:messageId/open')
-  async openPrivateMedia(@Req() req: AuthenticatedRequest, @Param('messageId') messageId: string, @Res() res: Response) {
+  @HttpCode(200)
+  async openPrivateMedia(@Req() req: AuthenticatedRequest, @Param('messageId') messageId: string, @Res({ passthrough: true }) res: Response) {
     const result = await this.inboxService.getMedia(req.user.userId, messageId, true);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', result.mime);
-    result.stream.pipe(res);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(result.stream, { type: result.mime, length: result.size });
   }
 
 }

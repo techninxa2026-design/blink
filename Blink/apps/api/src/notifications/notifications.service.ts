@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -11,11 +12,11 @@ export class NotificationsService {
         ...(cursor ? {cursor:{id:cursor.id},skip:1}: {})}),
       this.db.blinkNotification.count({where:{userId,readAt:null}}),
     ]);
-    return {items:items.slice(0,100),unreadCount,nextCursor:items.length>100?items[99].id:null};
+    return {items:items.slice(0,100).map(({dedupeKey: _key,...item})=>item),unreadCount,nextCursor:items.length>100?items[99].id:null};
   }
   async count(userId:string) { return {unreadCount:await this.db.blinkNotification.count({where:{userId,readAt:null}})}; }
   async read(userId:string,id?:string) {
-    await this.db.blinkNotification.updateMany({where:{userId,readAt:null,...(id?{id}:{})},data:{readAt:new Date()}});
+    await this.db.blinkNotification.updateMany({where:{userId,readAt:null,...(id?{id}:{})},data:{readAt:new Date(),dedupeKey:null}});
     return this.count(userId);
   }
 
@@ -26,14 +27,21 @@ export class NotificationsService {
     const [area,id,action,sub,extra,last]=p;
     const post=method==='POST', patch=method==='PATCH';
     const db=this.db;
-    const emit=async (recipients:(string|null|undefined)[],category:string,title:string,target:string,entityId?:string,secondaryId?:string,detail='Tap to view the update.')=>{
+    const emit=async (recipients:(string|null|undefined)[],category:string,title:string,target:string,entityId?:string,secondaryId?:string,detail='Tap to view the update.',groupMessage=false)=>{
       const ids=[...new Set(recipients.filter((x):x is string=>!!x&&x!==actor))];
       if(!ids.length)return;
       // A block prevents a new notification from either side.
       const blocks=await db.userBlock.findMany({where:{OR:[{blockerId:actor,blockedId:{in:ids}},{blockedId:actor,blockerId:{in:ids}}]},select:{blockerId:true,blockedId:true}});
       const denied=new Set(blocks.map(x=>x.blockerId===actor?x.blockedId:x.blockerId));
       const data=ids.filter(x=>!denied.has(x)).map(userId=>({userId,category,title,target,entityId,secondaryId,detail}));
-      if(data.length)await db.blinkNotification.createMany({data});
+      if(!data.length)return;
+      if(groupMessage){
+        // A nullable unique key permits one pending notification per sender,
+        // recipient and conversation. Reading releases the key for the next burst.
+        await db.blinkNotification.createMany({data:data.map(row=>({...row,
+          dedupeKey:createHash('sha256').update(JSON.stringify([row.userId,actor,target,entityId,secondaryId])).digest('hex'),
+        })),skipDuplicates:true});
+      }else await db.blinkNotification.createMany({data});
     };
     const friends=async()=> (await db.friendship.findMany({where:{OR:[{userAId:actor},{userBId:actor}]},select:{userAId:true,userBId:true}})).map(x=>x.userAId===actor?x.userBId:x.userAId);
     const members=async(conversationId:string)=>(await db.conversationMember.findMany({where:{conversationId,muted:false},select:{userId:true}})).map(x=>x.userId);
@@ -59,7 +67,8 @@ export class NotificationsService {
         await emit(recipients.filter((x:string)=>allowed.includes(x)),'inbox','A friend shared a Reel','reel',id);
       }
     } else if(area==='inbox'){
-      if(id==='conversations'&&post&&['messages','media'].includes(sub))await emit(await members(action),'inbox',sub==='media'?'New chat attachment':'New message','chat',action);
+      if(id==='conversations'&&post&&sub==='read')await db.blinkNotification.updateMany({where:{userId:actor,target:'chat',entityId:action,readAt:null,dedupeKey:{not:null}},data:{readAt:new Date(),dedupeKey:null}});
+      if(id==='conversations'&&post&&['messages','media'].includes(sub))await emit(await members(action),'inbox',sub==='media'?'New chat attachment':'New message','chat',action,undefined,'Tap to open the conversation.',true);
       if(id==='messages'&&post&&sub==='reaction'){
         const msg=await db.message.findUnique({where:{id:action},select:{senderId:true,conversationId:true}});
         const reaction=await db.messageReaction.findUnique({where:{messageId_userId:{messageId:action,userId:actor}}});
@@ -79,7 +88,7 @@ export class NotificationsService {
       if(!heartId)return;
       const heart=await db.blinkHeartThread.findUnique({where:{id:heartId}});
       if(!heart)return;
-      if(!id||action==='messages')await emit([heart.senderId,heart.receiverId],'hearts','New private Heart message','heart',heartId);
+      if(!id||action==='messages')await emit([heart.senderId,heart.receiverId],'hearts','New private Heart message','heart',heartId,undefined,'Tap to open the conversation.',true);
       if(action==='respond'&&heart.status==='ACCEPTED')await emit([heart.senderId],'hearts','Your Heart was accepted','heart',heartId);
       if(action==='reveal')await emit([heart.receiverId],'hearts','A Heart identity was revealed','heart',heartId);
       // Declines and blocks intentionally never notify the anonymous sender.
@@ -93,7 +102,7 @@ export class NotificationsService {
         const activeInvitees=ownerFriends.map(x=>x.userAId===plan.creatorId?x.userBId:x.userAId);
         if(post&&sub==='interest')await emit([plan.creatorId],'irl','Someone is interested in your plan','irl',action);
         if(post&&sub==='invitations')await emit([body?.recipientId],'irl','You were invited to a plan','irl-chat',action);
-        if(post&&['messages','attachments'].includes(sub))await emit([plan.creatorId,...activeInvitees],'irl','New private plan message','irl-chat',action);
+        if(post&&['messages','attachments'].includes(sub))await emit([plan.creatorId,...activeInvitees],'irl','New private plan message','irl-chat',action,undefined,'Tap to open the conversation.',true);
         if(patch&&sub==='location')await emit(activeInvitees,'irl','Meetup location updated','irl',action);
       }
     } else if(area==='Exchange'){
@@ -106,7 +115,7 @@ export class NotificationsService {
         const thread=await db.exchangeThread.findUnique({where:{id:sub},include:{post:{select:{authorId:true}}}});
         if(thread&&['messages','attachments','offer'].includes(extra)){
           const title=extra==='offer'?'Exchange price offer updated':'New private Exchange message';
-          await emit([thread.requesterId,thread.post.authorId],'exchange',title,'exchange-chat',id,sub);
+          await emit([thread.requesterId,thread.post.authorId],'exchange',title,'exchange-chat',id,sub,'Tap to open the conversation.',extra!=='offer');
         }
       }
       if(id&&action==='chats'&&!sub&&post){const owner=await db.exchangePost.findUnique({where:{id},select:{authorId:true}});await emit([owner?.authorId],'exchange','New Exchange conversation','exchange',id);}
@@ -116,7 +125,7 @@ export class NotificationsService {
     } else if(area==='business-match'){
       if(id==='requests'&&post){const req=result?.id?await db.businessConnectionRequest.findUnique({where:{id:result.id}}):null;await emit([req?.receiverId],'business','New business connection request','business');}
       if(id==='requests'&&patch&&action){const req=await db.businessConnectionRequest.findUnique({where:{id:action}});await emit([req?.senderId],'business','Business connection request updated','business');}
-      if(id==='chats'&&post&&sub==='messages'){const req=await db.businessConnectionRequest.findUnique({where:{id:action}});await emit([req?.senderId,req?.receiverId],'business','New business message','business-chat',action);}
+      if(id==='chats'&&post&&sub==='messages'){const req=await db.businessConnectionRequest.findUnique({where:{id:action}});await emit([req?.senderId,req?.receiverId],'business','New business message','business-chat',action,undefined,'Tap to open the conversation.',true);}
       if(id==='meetings'&&(post||patch)){const meetingId=action||result?.id;const meeting=meetingId?await db.businessMeeting.findUnique({where:{id:meetingId}}):null;await emit([meeting?.organizerId,meeting?.attendeeId],'meeting','Business meeting updated','meetings');}
     } else if(area==='task-participations'&&post&&action==='submit'){
       const task=await db.creatorTask.findUnique({where:{id},select:{creatorId:true}});await emit([task?.creatorId],'tasks','New task submission','task-reviews',id);
