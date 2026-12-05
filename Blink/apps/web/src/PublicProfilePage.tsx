@@ -354,7 +354,7 @@ async function unfriend() {
               ) : (
                 <div className="public-profile-grid">
                   {profile.moments.map((moment) => (
-                    <div className="public-profile-moment" key={moment.id}>
+                    <div className="public-profile-moment" data-no-photo-preview key={moment.id}>
                       {moment.mediaType === 'video' ? (
                         <video
                           src={mediaUrl(moment.mediaUrl)}

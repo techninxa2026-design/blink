@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import './BlinkPhotoViewer.css';
 
 type Photo = { src: string; alt: string; action?: HTMLElement; trigger: HTMLImageElement };
-const excluded = '.inbox-private-overlay,.blink-photo-dialog,[data-no-photo-preview]';
+// A Moment is a post, not a generic photo. Its own viewer and controls must win.
+const excluded = '.inbox-private-overlay,.blink-photo-dialog,[data-no-photo-preview],.moment-grid-card,.full-moment-media,.profile-moment-card,.public-profile-moment';
 const interactive = 'button,a[href],[role="button"]';
 
 function photoSource(img: HTMLImageElement): string | null {
@@ -19,11 +20,6 @@ function clickedImage(event: Event): HTMLImageElement | null {
   for (const node of path) {
     if (node instanceof HTMLImageElement) return node;
     if (node instanceof Element && node.matches(excluded)) return null;
-  }
-  // Photo-only card decorations can sit on top of the image.
-  const target = event.target;
-  if (target instanceof Element && target.matches('.grid-card-shade,.grid-card-indicator,.full-moment-shade')) {
-    return target.closest('.moment-grid-card,.full-moment-view')?.querySelector('img') ?? null;
   }
   return null;
 }

@@ -768,6 +768,7 @@ async function deleteMoment() {
                 {moments.map((moment) => (
                   <div
                     className="profile-moment-card"
+                    data-no-photo-preview
                     key={moment.id}
                   >
                     {moment.mediaType === 'video' ? (

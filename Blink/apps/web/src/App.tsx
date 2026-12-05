@@ -2013,6 +2013,7 @@ export default function App() {
                       key={moment.id}
                       type="button"
                       className="moment-grid-card"
+                      data-no-photo-preview
                       onClick={() =>
                         void openMoment(moment.id)
                       }
@@ -2125,6 +2126,7 @@ export default function App() {
               />
             ) : (
               <img
+                data-no-photo-preview
                 className="full-moment-media"
                 src={asset(activeMoment.mediaUrl)}
                 alt="Moment"

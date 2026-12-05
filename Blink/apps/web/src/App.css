@@ -2358,5 +2358,3 @@ textarea {
 .capture-audio-retry{border:1px solid #ff984b;border-radius:10px;padding:9px 14px;background:#fb6c00;color:#fff;font-weight:750;cursor:pointer}
 @media(max-width:600px){.home-bottom-nav{min-height:60px;padding:4px;width:calc(100vw - 16px)}.home-bottom-nav .nav-label{font-size:9px}}
 
-/* Decorative Moment overlays must not intercept photo taps. */
-.grid-card-shade,.grid-card-indicator,.full-moment-shade{pointer-events:none}
