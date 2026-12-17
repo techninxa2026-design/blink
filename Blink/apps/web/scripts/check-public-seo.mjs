@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const dist=new URL('../dist/',import.meta.url), read=p=>readFileSync(new URL(p,dist),'utf8');
-const origin='https://blink.techninxa.com';
+const origin='https://techninxa.com';
 for (const [path,file,title] of [['/','index.html','Blink'],['/about/','about/index.html','About Blink'],['/terms/','terms/index.html','Terms of Service'],['/privacy/','privacy/index.html','Privacy Policy']]){
  const html=read(file);
  assert.ok(html.includes('rel="canonical" href="'+origin+path+'"'));
