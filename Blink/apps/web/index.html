@@ -1,15 +1,19 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Your people. Your moments. Share, connect and make plans with Blink." />
-    <meta name="theme-color" content="#f8f6f3" />
-    <title>Blink — Your people. Your moments.</title>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blink — Social Networking, Moments, Reels &amp; Messaging</title><meta name="description" content="Connect with friends on Blink. Share photo and video moments, watch reels, chat, check in, make real-life plans and explore collaboration opportunities."><link rel="canonical" href="https://blink.techninxa.com/"><meta name="robots" content="index,follow"><link rel="icon" type="image/png" sizes="96x96" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#f8f6f3"><meta property="og:type" content="website"><meta property="og:site_name" content="Blink"><meta property="og:title" content="Blink — Social Networking, Moments, Reels &amp; Messaging"><meta property="og:description" content="Connect with friends on Blink. Share photo and video moments, watch reels, chat, check in, make real-life plans and explore collaboration opportunities."><meta property="og:url" content="https://blink.techninxa.com/"><meta property="og:image" content="https://blink.techninxa.com/blink-logo.png"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Blink — Social Networking, Moments, Reels &amp; Messaging"><meta name="twitter:description" content="Connect with friends on Blink. Share photo and video moments, watch reels, chat, check in, make real-life plans and explore collaboration opportunities."><meta name="twitter:image" content="https://blink.techninxa.com/blink-logo.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Blink","url":"https://blink.techninxa.com/","description":"Connect with friends on Blink. Share photo and video moments, watch reels, chat, check in, make real-life plans and explore collaboration opportunities."}</script>
+    <script>
+      // Only the public landing page should be indexed from the SPA shell.
+      if (location.pathname !== '/') {
+        document.querySelector('meta[name="robots"]').setAttribute('content', 'noindex,follow');
+        document.querySelector('link[rel="canonical"]').remove();
+        if (/^\/(terms|privacy|about)\/?$/.test(location.pathname)) location.replace(location.pathname.replace(/\/$/, '') + '/index.html' + location.hash);
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main><h1>Blink — Your people. Your moments.</h1><p>Share photos and videos, watch reels, connect with friends, chat, check in and make real-life plans with Blink.</p><nav aria-label="Discover Blink"><a href="/about/">Explore Blink features</a> · <a href="/login">Log in</a> · <a href="/terms/">Terms of Service</a> · <a href="/privacy/">Privacy Policy</a></nav></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

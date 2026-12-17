@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const dist=new URL('../dist/',import.meta.url), read=p=>readFileSync(new URL(p,dist),'utf8');
+const origin='https://blink.techninxa.com';
+for (const [path,file,title] of [['/','index.html','Blink'],['/about/','about/index.html','About Blink'],['/terms/','terms/index.html','Terms of Service'],['/privacy/','privacy/index.html','Privacy Policy']]){
+ const html=read(file);
+ assert.ok(html.includes('rel="canonical" href="'+origin+path+'"'));
+ assert.ok(html.includes(title));
+ assert.ok(html.includes('href="/favicon.png"'));
+ assert.ok(html.includes('<h1>'));
+ assert.ok(read('sitemap.xml').includes('<loc>'+origin+path+'</loc>'));
+}
+assert.ok(read('robots.txt').includes(origin+'/sitemap.xml'));
+const png=readFileSync(new URL('favicon.png',dist));
+assert.equal(png.readUInt32BE(16),96);assert.equal(png.readUInt32BE(20),96);
+assert.ok(read('favicon.svg').includes('data:image/png;base64,'));
+console.log('Public SEO routes, canonical URLs, sitemap, robots and favicon verified.');
