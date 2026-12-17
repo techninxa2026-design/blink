@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
+import { GoogleAuthService } from './google-auth.service';
 import { AuthService } from './auth.service';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -20,7 +21,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordRecoveryService, JwtAuthGuard],
+  providers: [AuthService, GoogleAuthService, PasswordRecoveryService, JwtAuthGuard],
   exports: [JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}

@@ -58,6 +58,7 @@ model User {
   passwordHash String
   sessionVersion Int @default(0)
   passwordResetChallenges PasswordResetChallenge[]
+  googleIdentity GoogleIdentity?
   avatarKey    String?
   bio          String?  @db.VarChar(300)
   college      String?  @db.VarChar(160)
@@ -1160,4 +1161,12 @@ model BlinkNotification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
   @@index([userId, readAt])
+}
+
+ // A separate additive table preserves all existing users and password accounts.
+model GoogleIdentity {
+  subject   String   @id @db.VarChar(128)
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 }

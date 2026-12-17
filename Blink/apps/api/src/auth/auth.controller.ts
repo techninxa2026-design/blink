@@ -1,11 +1,15 @@
 
 import {
   Body,
+  Get,
+  Header,
   Controller,
   HttpCode,
   HttpStatus,
   Post,
 } from '@nestjs/common';
+import { GoogleAuthService } from './google-auth.service';
+import { GoogleSignInDto } from './dto/google-sign-in.dto';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -14,7 +18,16 @@ import { PasswordRecoveryService } from './password-recovery.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService, private readonly recovery: PasswordRecoveryService) {}
+  constructor(private readonly authService: AuthService, private readonly recovery: PasswordRecoveryService, private readonly google: GoogleAuthService) {}
+
+  @Get('google/config')
+  @Header('Cache-Control', 'no-store')
+  googleConfig() { return { clientId: this.google.clientId() || null }; }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  googleSignIn(@Body() dto: GoogleSignInDto) { return this.google.signIn(dto); }
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
