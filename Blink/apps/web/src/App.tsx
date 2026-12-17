@@ -1,6 +1,8 @@
 import { useForegroundRefresh } from './foregroundRefresh';
 
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -9,9 +11,7 @@ import {
 } from 'react';
 
 import './App.css';
-import ExplorePage from './ExplorePage';
-import PasswordRecovery from './PasswordRecovery';
-import { BlinkWalletPage, BlinkNotificationsPage, BlinkSettingsPage } from './BlinkAccountActivity';
+import RouteLoadBoundary from './RouteLoadBoundary';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
 import './MomentCreative.css';
@@ -19,26 +19,32 @@ import { FACE_FILTERS, loadFaceLandmarker, paintFaceFilter, type FaceFilter, typ
 import { MUSIC_TRACKS, makeMusicUrl, makeMusicUrlSync, musicTrack } from './MomentMusic';
 import MomentActions from './MomentActions';
 
-import SecretsPage from './SecretsPage';
-import HeartPage from './HeartPage';
-import ExchangePage from './exchnagePage';
-import ExchangePostPage from './ExchangePostPage';
-import ProfilePage from './ProfilePage';
-import FriendsPage from './FriendsPage';
-import PublicProfilePage from './PublicProfilePage';
-import InboxPage from './InboxPage';
 import { BlinkCallingHost, blinkCalls } from './BlinkCalling';
-import ReelsPage from './ReelsPage';
-import ReelsUploader from './ReelsUploader';
-import CheckinsPage from './CheckinsPage';
-import IrlPage from './IrlPage';
-import BusinessMatchPage from './BusinessMatchPage';
-import BusinessDashboardPage from './BusinessDashboardPage';
-import CreatorDashboardPage from './CreatorDashboardPage';
-import TaskReviewPage from './TaskReviewPage';
-import CreatorTasksPage from './CreatorTasksPage';
-import TaskParticipationPage from './TaskParticipationPage';
 import { NotesRow, useActiveCheckins } from './CheckinPreview';
+
+const ExplorePage = lazy(() => import('./ExplorePage'));
+const PasswordRecovery = lazy(() => import('./PasswordRecovery'));
+const SecretsPage = lazy(() => import('./SecretsPage'));
+const HeartPage = lazy(() => import('./HeartPage'));
+const ExchangePage = lazy(() => import('./exchnagePage'));
+const ExchangePostPage = lazy(() => import('./ExchangePostPage'));
+const ProfilePage = lazy(() => import('./ProfilePage'));
+const FriendsPage = lazy(() => import('./FriendsPage'));
+const PublicProfilePage = lazy(() => import('./PublicProfilePage'));
+const InboxPage = lazy(() => import('./InboxPage'));
+const ReelsPage = lazy(() => import('./ReelsPage'));
+const ReelsUploader = lazy(() => import('./ReelsUploader'));
+const CheckinsPage = lazy(() => import('./CheckinsPage'));
+const IrlPage = lazy(() => import('./IrlPage'));
+const BusinessMatchPage = lazy(() => import('./BusinessMatchPage'));
+const BusinessDashboardPage = lazy(() => import('./BusinessDashboardPage'));
+const CreatorDashboardPage = lazy(() => import('./CreatorDashboardPage'));
+const TaskReviewPage = lazy(() => import('./TaskReviewPage'));
+const CreatorTasksPage = lazy(() => import('./CreatorTasksPage'));
+const TaskParticipationPage = lazy(() => import('./TaskParticipationPage'));
+const BlinkWalletPage = lazy(() => import('./BlinkAccountActivity').then(module => ({ default: module.BlinkWalletPage })));
+const BlinkNotificationsPage = lazy(() => import('./BlinkAccountActivity').then(module => ({ default: module.BlinkNotificationsPage })));
+const BlinkSettingsPage = lazy(() => import('./BlinkAccountActivity').then(module => ({ default: module.BlinkSettingsPage })));
 
 const API = (
   import.meta.env.VITE_API_URL || 'http://localhost:3000'
@@ -1399,7 +1405,14 @@ export default function App() {
     title: string,
   ) =>
     token() ? (
-      <>{content}{sharedNavigation}<BlinkCallingHost /></>
+      <>
+        <RouteLoadBoundary key={route}>
+          <Suspense fallback={<BlinkLoading label={`Loading ${title}…`} />}>
+            {content}
+          </Suspense>
+        </RouteLoadBoundary>
+        {sharedNavigation}<BlinkCallingHost />
+      </>
     ) : (
       <main className="blink-guard">
         <h1>Sign in to use {title}</h1>
@@ -1752,6 +1765,8 @@ export default function App() {
           >
             <img
               src="/blink-logo.png"
+              width={640}
+              height={252}
               alt="Blink"
             />
           </a>
@@ -1803,6 +1818,8 @@ export default function App() {
               <div className="drawer-heading">
                 <img
                   src="/blink-logo.png"
+                  width={640}
+                  height={252}
                   alt="Blink"
                 />
 
@@ -2642,7 +2659,7 @@ export default function App() {
   }
 
   if (route === 'recover') {
-    return <PasswordRecovery apiBase={API} onBack={() => goTo('/login')} />;
+    return <RouteLoadBoundary key={route}><Suspense fallback={<BlinkLoading label="Loading account recovery…" layout="rows" />}><PasswordRecovery apiBase={API} onBack={() => goTo('/login')} /></Suspense></RouteLoadBoundary>;
   }
 
   // LOGIN / REGISTRATION SCREEN
@@ -2669,6 +2686,8 @@ export default function App() {
           <img
             className="brand-logo"
             src="/blink-logo.png"
+            width={640}
+            height={252}
             alt="Blink"
           />
         </a>

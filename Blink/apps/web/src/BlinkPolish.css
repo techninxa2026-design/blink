@@ -438,3 +438,12 @@ button,a,input,select,textarea { scroll-margin:90px; }
 .blink-inbox .inbox-voice-recorder,.blink-inbox .inbox-reply-composer,.blink-inbox .inbox-pinned-bar { flex:none; }
 @media(max-width:420px){.blink-inbox .inbox-attachment-heading{display:none}.blink-inbox .inbox-attachment-preview{justify-content:space-between}.blink-inbox .inbox-chat-header{padding:6px 8px}.blink-inbox .inbox-composer{padding:5px}}
 @media(max-height:520px){.blink-inbox .inbox-chat-header{padding:4px 8px}.blink-inbox .inbox-chat-header .inbox-avatar{width:32px;height:32px}.blink-inbox .inbox-attachment-preview{padding:3px 8px}.blink-inbox .inbox-composer{padding:3px 6px}.blink-inbox .inbox-composer input{min-height:36px;height:36px}.blink-inbox .inbox-composer .inbox-icon-button{min-height:36px;height:36px;min-width:36px;width:36px}.blink-inbox .inbox-layout{margin-top:5px}}
+
+/* WCAG-oriented contrast on the public login and registration screens.
+   Keep the orange artwork and use the darker orange for text and controls. */
+.auth-page :is(.eyebrow,.form-eyebrow,.show-password,.text-link,.legal-copy a,.hero-footer a,.auth-hero h1 span) { color:var(--ui-accent-ink); }
+.auth-page .submit-button { background:var(--ui-action); color:#fff; }
+.auth-page .submit-button:hover:not(:disabled) { background:var(--ui-action-hover); }
+.auth-page .secondary-button:hover { color:var(--ui-accent-ink); }
+.auth-page .form-field input::placeholder { color:var(--ui-muted); opacity:1; }
+.auth-page .legal-copy a,.auth-page .hero-footer a { text-decoration:underline; text-underline-offset:2px; }

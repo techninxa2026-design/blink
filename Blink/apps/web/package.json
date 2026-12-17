@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/build-favicon.mjs && node scripts/check-public-seo.mjs",
+    "build": "tsc -b && vite build && node scripts/build-favicon.mjs && node scripts/check-public-seo.mjs && node scripts/check-performance.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

@@ -1,0 +1,12 @@
+# Blink
+
+> Blink is a social networking platform for sharing photos and videos, watching reels, messaging, connecting with friends, checking in, planning real-world activities and exploring collaboration opportunities.
+
+Public information is available without signing in. Account features require authentication. This guide does not provide access to private user content.
+
+## Public pages
+
+- [Blink homepage](https://techninxa.com/): Introduction, account registration and sign-in access.
+- [About Blink](https://techninxa.com/about/): Overview of features and how people can use Blink.
+- [Terms of Service](https://techninxa.com/terms/): Rules for accounts, content, safety, and platform use.
+- [Privacy Policy](https://techninxa.com/privacy/): Information about data processing, privacy choices and contact.
