@@ -2748,7 +2748,7 @@ export default function App() {
 
           <p className="hero-footer">
             <span className="eyebrow-dot" />
-            Be present. Stay connected.
+            Be present. Stay connected. · <a href="/about/">About Blink</a>
           </p>
         </section>
 
@@ -2957,11 +2957,11 @@ export default function App() {
             <p className="legal-copy">
               By continuing, you agree to our
               <br />
-              <a href="/terms">
+              <a href="/terms/">
                 Terms of Service
               </a>{' '}
               and{' '}
-              <a href="/privacy">
+              <a href="/privacy/">
                 Privacy Policy
               </a>.
             </p>
