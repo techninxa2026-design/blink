@@ -15,7 +15,7 @@ const jwt = new JwtService({secret:'blink-test-secret'});
 const publicKey = {...keypair.publicKey.export({format:'jwk'}),kid:'test-key',alg:'RS256',use:'sig'};
 function credential(overrides: Record<string,unknown> = {}) {
   return jwt.sign({sub:'123456789',email:'test@gmail.com',email_verified:true,name:'Test User',
-    ...overrides}, {privateKey:keypair.privateKey.export({type:'pkcs8',format:'pem'}).toString(),
+    ...overrides}, {secret:keypair.privateKey.export({type:'pkcs8',format:'pem'}).toString(),
     algorithm:'RS256',keyid:'test-key',audience:clientId,issuer:'https://accounts.google.com',expiresIn:'5m'});
 }
 function mockKeys() {
