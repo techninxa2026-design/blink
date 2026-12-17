@@ -89,7 +89,7 @@ export default function GoogleSignIn({apiBase,disabled,onAuthenticated}:{apiBase
     </div>}
     {next && <form onSubmit={finish} className="google-auth-completion">
       <p className="form-description">{next==='phone'?'Complete your Blink account for ':'Confirm your existing Blink account for '}{email}.</p>
-      <div className="form-field">{next==='phone'?<><label htmlFor="google-phone">Phone number</label><input id="google-phone" type="tel" autoComplete="tel" required pattern="\\+?[0-9]{10,15}" value={phone} onChange={e=>setPhone(e.target.value)}/></>:<><label htmlFor="google-link-password">Current Blink password</label><input id="google-link-password" type="password" autoComplete="current-password" minLength={8} maxLength={72} required value={password} onChange={e=>setPassword(e.target.value)}/></>}</div>
+      <div className="form-field">{next==='phone'?<><label htmlFor="google-phone">Phone number</label><input id="google-phone" type="tel" autoComplete="tel" required pattern="[+]?[0-9]{10,15}" value={phone} onChange={e=>setPhone(e.target.value)}/></>:<><label htmlFor="google-link-password">Current Blink password</label><input id="google-link-password" type="password" autoComplete="current-password" minLength={8} maxLength={72} required value={password} onChange={e=>setPassword(e.target.value)}/></>}</div>
       <button className="submit-button" disabled={busy||disabled} type="submit">{busy?'Please wait…':next==='phone'?'Create Blink account':'Link Google account'}</button>
       <button className="secondary-button" disabled={busy} type="button" onClick={()=>{setNext(null);setCredential('');setPassword('');setPhone('');setError('');setStarted(false);}}>Cancel</button>
     </form>}

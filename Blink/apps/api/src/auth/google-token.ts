@@ -1,5 +1,6 @@
 import { UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { createPublicKey, type JsonWebKey } from 'node:crypto';
 import { isEmail } from 'class-validator';
 
 type Claims = { sub?: unknown; email?: unknown; email_verified?: unknown; hd?: unknown;
@@ -14,13 +15,20 @@ export class GoogleTokenVerifier {
 
   private async loadCerts() {
     try {
-      const response = await fetch('https://www.googleapis.com/oauth2/v1/certs', { signal: AbortSignal.timeout(5000), redirect: 'error' });
+      const response = await fetch('https://www.googleapis.com/oauth2/v3/certs', { signal: AbortSignal.timeout(5000), redirect: 'error' });
       if (!response.ok) throw Error('Certificate fetch failed');
       const data: unknown = await response.json();
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid certificates');
-      const entries = Object.entries(data).filter(([, v]) => typeof v === 'string' && v.startsWith('-----BEGIN CERTIFICATE-----'));
-      if (!entries.length) throw Error('Missing certificates');
-      this.certs = Object.fromEntries(entries) as Record<string, string>;
+      const keys = (data as {keys?: unknown}).keys;
+      if (!Array.isArray(keys)) throw Error('Missing signing keys');
+      const entries: [string,string][] = [];
+      for (const key of keys as (JsonWebKey & {kid?: string; alg?: string; use?: string})[]) {
+        if (key.kty !== 'RSA' || key.alg !== 'RS256' || key.use !== 'sig' || typeof key.kid !== 'string') continue;
+        const pem = createPublicKey({key,format:'jwk'}).export({type:'spki',format:'pem'}).toString();
+        entries.push([key.kid,pem]);
+      }
+      if (!entries.length) throw Error('Missing signing keys');
+      this.certs = Object.fromEntries(entries);
       const maxAge = Number(response.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1] ?? '60');
       this.expires = Date.now() + Math.max(0, Math.min(maxAge, 86400)) * 1000;
     } catch { throw new ServiceUnavailableException('Google sign-in is temporarily unavailable.'); }
