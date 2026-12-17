@@ -19,3 +19,10 @@ const logo=readFileSync(new URL('blink-logo.png',dist));
 const social=readFileSync(new URL('blink-logo-social.png',dist));
 assert.equal(logo.readUInt32BE(16),640);assert.equal(logo.readUInt32BE(20),252);
 assert.ok(logo.length<social.length);
+
+const llms=read('llms.txt');
+assert.ok(llms.startsWith('# Blink\n'));
+assert.ok(llms.includes('https://techninxa.com/about/'));
+assert.ok(llms.includes('https://techninxa.com/privacy/'));
+assert.ok(!llms.includes('<html'));
+console.log('Public llms.txt guide verified.');
