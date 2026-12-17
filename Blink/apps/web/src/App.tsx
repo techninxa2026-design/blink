@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import './App.css';
+import GoogleSignIn from './GoogleSignIn';
 import RouteLoadBoundary from './RouteLoadBoundary';
 import BlinkLoading from './BlinkLoading';
 import { BlinkIcon, type BlinkIconName } from './BlinkIcon';
@@ -2972,6 +2973,20 @@ export default function App() {
                   : 'I already have an account'}
               </button>
             </form>
+
+            <GoogleSignIn key={route} apiBase={API} disabled={authLoading} onAuthenticated={(data) => {
+              const storage = rememberMe ? localStorage : sessionStorage;
+              const other = rememberMe ? sessionStorage : localStorage;
+              other.removeItem('blink-access-token');
+              other.removeItem('blink-user');
+              storage.setItem('blink-access-token', data.accessToken);
+              sessionStorage.setItem('blink-user', JSON.stringify(data.user));
+              setUser(data.user);
+              setPassword('');
+              setAuthError('');
+              setAuthSuccess('');
+              goTo('/home');
+            }} />
 
             <p className="legal-copy">
               By continuing, you agree to our

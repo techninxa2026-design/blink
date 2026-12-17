@@ -1,0 +1,6 @@
+.google-auth { display:grid; gap:12px; margin-top:14px; }
+.google-auth-button { display:grid; justify-items:center; min-height:44px; }
+.google-auth-button>div { width:100%; display:flex; justify-content:center; }
+.google-auth-completion { display:grid; gap:12px; border-top:1px solid var(--border); padding-top:12px; }
+.google-auth-completion .form-description,.google-auth-completion .form-field { margin:0; }
+.google-auth .form-message { margin:0; }

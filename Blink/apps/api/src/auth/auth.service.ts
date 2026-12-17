@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
+import type { User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -76,6 +77,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    return this.issueSession(user);
+  }
+
+  async issueSession(user: User) {
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       email: user.email,
