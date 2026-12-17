@@ -11,7 +11,8 @@ import { AuthService } from './auth.service';
 import { GoogleSignInDto } from './dto/google-sign-in.dto';
 import { GoogleTokenVerifier } from './google-token';
 
-const UPLOAD_DIR = join(__dirname, '..', '..', 'uploads');
+// Resolve the compiled CommonJS media path only when accessing the filesystem.
+const uploadDir = () => join(__dirname, '..', '..', 'uploads');
 @Injectable()
 export class GoogleAuthService {
   private readonly verifier: GoogleTokenVerifier;
@@ -54,8 +55,8 @@ export class GoogleAuthService {
         type === 'image/webp' && data.toString('ascii',0,4) === 'RIFF' && data.toString('ascii',8,12) === 'WEBP' ? 'webp' : null;
       if (!ext) return null;
       const key = randomUUID()+'.'+ext;
-      await mkdir(UPLOAD_DIR, { recursive: true });
-      await writeFile(join(UPLOAD_DIR,key), data, { flag: 'wx' });
+      await mkdir(uploadDir(), { recursive: true });
+      await writeFile(join(uploadDir(),key), data, { flag: 'wx' });
       return key;
     } catch { return null; }
   }
@@ -90,12 +91,12 @@ export class GoogleAuthService {
           googleIdentity:{create:{subject:profile.subject}}}});
       });
     } catch (error) {
-      if (avatarKey) await unlink(join(UPLOAD_DIR,avatarKey)).catch(()=>undefined);
+      if (avatarKey) await unlink(join(uploadDir(),avatarKey)).catch(()=>undefined);
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
         throw new ConflictException('This phone number or account is already registered or linked. Check your details and try again.');
       throw error;
     }
-    if (avatarKey && user.avatarKey !== avatarKey) await unlink(join(UPLOAD_DIR,avatarKey)).catch(()=>undefined);
+    if (avatarKey && user.avatarKey !== avatarKey) await unlink(join(uploadDir(),avatarKey)).catch(()=>undefined);
     return this.auth.issueSession(user);
   }
 }
