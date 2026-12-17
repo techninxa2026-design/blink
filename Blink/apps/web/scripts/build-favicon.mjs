@@ -31,25 +31,31 @@ for(let y=0;y<h;y++){
 }
 function crc32(buf){let c=0xffffffff;for(const b of buf){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function chunk(type,data){const payload=Buffer.concat([Buffer.from(type,'ascii'),data]), n=Buffer.alloc(4), crc=Buffer.alloc(4);n.writeUInt32BE(data.length);crc.writeUInt32BE(crc32(payload));return Buffer.concat([n,payload,crc]);}
-function icon(size){
- const scan=Buffer.alloc((size*4+1)*size);
- // Original orange symbol, including the three rays, excluding the black wordmark.
- const left=92, top=53, side=470;
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const x0=left+Math.floor(x*side/size), x1=left+Math.floor((x+1)*side/size);
-  const y0=top+Math.floor(y*side/size), y1=top+Math.floor((y+1)*side/size);
+function resizeRegion(width,height,left,top,sourceWidth,sourceHeight){
+ const scan=Buffer.alloc((width*4+1)*height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const x0=left+Math.floor(x*sourceWidth/width), x1=left+Math.floor((x+1)*sourceWidth/width);
+  const y0=top+Math.floor(y*sourceHeight/height), y1=top+Math.floor((y+1)*sourceHeight/height);
   let r=0,g=0,b=0,a=0,n=0;
   for(let sy=y0;sy<y1;sy++)for(let sx=x0;sx<x1;sx++){
    const j=(sy*w+sx)*4, alpha=pixels[j+3];
    r+=pixels[j]*alpha;g+=pixels[j+1]*alpha;b+=pixels[j+2]*alpha;a+=alpha;n++;
   }
-  const i=y*(size*4+1)+1+x*4;
+  const i=y*(width*4+1)+1+x*4;
   scan[i]=a?Math.round(r/a):0;scan[i+1]=a?Math.round(g/a):0;scan[i+2]=a?Math.round(b/a):0;scan[i+3]=Math.round(a/n);
  }
- const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;
+ const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(width,0);ihdr.writeUInt32BE(height,4);ihdr[8]=8;ihdr[9]=6;
  return Buffer.concat([signature,chunk('IHDR',ihdr),chunk('IDAT',deflateSync(scan)),chunk('IEND',Buffer.alloc(0))]);
 }
+// Preserve the exact original artwork for social previews; use a smaller transparent
+// wordmark for the site header (displayed at roughly 100–150 CSS pixels).
+const icon=size=>resizeRegion(size,size,92,53,470,470);
 const png=icon(96), apple=icon(180);
+const wordmark=resizeRegion(640,252,0,0,w,h);
+if(wordmark.length>=input.length) throw Error('Optimized wordmark must be smaller than original');
+writeFileSync(fileURLToPath(new URL('blink-logo-social.png',out)),input);
+writeFileSync(fileURLToPath(new URL('blink-logo.png',out)),wordmark);
+console.log(`Blink wordmark: ${input.length} -> ${wordmark.length} bytes`);
 writeFileSync(fileURLToPath(new URL('favicon.png',out)),png);
 writeFileSync(fileURLToPath(new URL('apple-touch-icon.png',out)),apple);
 writeFileSync(fileURLToPath(new URL('favicon.svg',out)), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><image width="96" height="96" href="data:image/png;base64,'+png.toString('base64')+'"/></svg>');

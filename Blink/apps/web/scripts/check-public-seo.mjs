@@ -15,3 +15,7 @@ const png=readFileSync(new URL('favicon.png',dist));
 assert.equal(png.readUInt32BE(16),96);assert.equal(png.readUInt32BE(20),96);
 assert.ok(read('favicon.svg').includes('data:image/png;base64,'));
 console.log('Public SEO routes, canonical URLs, sitemap, robots and favicon verified.');
+const logo=readFileSync(new URL('blink-logo.png',dist));
+const social=readFileSync(new URL('blink-logo-social.png',dist));
+assert.equal(logo.readUInt32BE(16),640);assert.equal(logo.readUInt32BE(20),252);
+assert.ok(logo.length<social.length);
