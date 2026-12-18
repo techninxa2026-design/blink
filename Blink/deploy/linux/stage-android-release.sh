@@ -40,8 +40,10 @@ assert (folder / 'blink-android.apk.sha256').read_text().strip() == digest + '  
 print('APK metadata and checksum verified.')
 PY
 details=$(apksigner verify --verbose --print-certs "$temp/blink-android.apk")
-actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$details")
-[[ "$actual" == "$expected" && $(grep -c '^Signer #[0-9][0-9]* certificate SHA-256 digest:' <<< "$details") == 1 ]] || { echo 'APK signing certificate mismatch' >&2; exit 1; }
+# Older build-tools report "Signer #1"; newer versions prefix the signature scheme.
+# Require exactly one signer and every reported certificate to match our pinned digest.
+actual=$(printf '%s\n' "$details" | awk '/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?:?) certificate SHA-256 digest: / { print $NF }' | tr '[:upper:]' '[:lower:]' | sort -u)
+[[ "$actual" == "$expected" ]] && grep -qx 'Number of signers: 1' <<< "$details" || { echo 'Unexpected APK signing certificate or signer count' >&2; exit 1; }
 badging=$(aapt dump badging "$temp/blink-android.apk")
 grep -q "^package: name='com.techinxa.blink_android'" <<< "$badging"
 grep -q "^application-label:'Blink'" <<< "$badging"
