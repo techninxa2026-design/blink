@@ -8,12 +8,12 @@
       if (location.pathname !== '/') {
         document.querySelector('meta[name="robots"]').setAttribute('content', 'noindex,follow');
         document.querySelector('link[rel="canonical"]').remove();
-        if (/^\/(terms|privacy|about)\/?$/.test(location.pathname)) location.replace(location.pathname.replace(/\/$/, '') + '/index.html' + location.hash);
+        if (/^\/(terms|privacy|about|app\/download)\/?$/.test(location.pathname)) location.replace(location.pathname.replace(/\/$/, '') + '/index.html' + location.hash);
       }
     </script>
   </head>
   <body>
-    <div id="root"><main><h1>Blink — Your people. Your moments.</h1><p>Share photos and videos, watch reels, connect with friends, chat, check in and make real-life plans with Blink.</p><nav aria-label="Discover Blink"><a href="/about/">Explore Blink features</a> · <a href="/login">Log in</a> · <a href="/terms/">Terms of Service</a> · <a href="/privacy/">Privacy Policy</a></nav></main></div>
+    <div id="root"><main><h1>Blink — Your people. Your moments.</h1><p>Share photos and videos, watch reels, connect with friends, chat, check in and make real-life plans with Blink.</p><nav aria-label="Discover Blink"><a href="/app/download/">Android download</a> · <a href="/about/">Explore Blink features</a> · <a href="/login">Log in</a> · <a href="/terms/">Terms of Service</a> · <a href="/privacy/">Privacy Policy</a></nav></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

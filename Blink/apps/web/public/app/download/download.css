@@ -1,0 +1,12 @@
+.download-panel{display:grid;grid-template-columns:minmax(0,1fr) 230px;align-items:center;gap:32px}
+.download-icon{display:block;width:80px;height:80px;object-fit:contain;margin-bottom:12px}
+.download-scan{text-align:center;min-width:0}
+.download-scan img{display:block;width:min(100%,220px);height:auto;margin:auto;background:white;border:1px solid #ded8d2;border-radius:12px;image-rendering:pixelated}
+.download-scan p{font-size:.9rem;color:var(--muted);margin:8px 0}
+.download-scan a{font-size:.85rem;overflow-wrap:anywhere}
+.download-panel a.button{background:#b94700;color:#fff}
+.download-meta{font-size:.9rem;color:var(--muted)}
+.download-checksum{font-size:.8rem;overflow-wrap:anywhere}
+.install-guide{margin-top:20px}
+.install-guide li+li{margin-top:8px}
+@media(max-width:680px){.download-panel{grid-template-columns:1fr;gap:24px}.download-scan img{width:184px}.download-copy h1{font-size:2.2rem}}

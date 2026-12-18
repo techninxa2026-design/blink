@@ -2358,3 +2358,28 @@ textarea {
 .capture-audio-retry{border:1px solid #ff984b;border-radius:10px;padding:9px 14px;background:#fb6c00;color:#fff;font-weight:750;cursor:pointer}
 @media(max-width:600px){.home-bottom-nav{min-height:60px;padding:4px;width:calc(100vw - 16px)}.home-bottom-nav .nav-label{font-size:9px}}
 
+
+/* Public Android download entry. Fixed image dimensions avoid layout shift. */
+.blink-android-banner {
+  width: min(1108px, calc(100% - 112px));
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border-radius: 20px;
+}
+.blink-android-banner-copy { min-width: 0; }
+.blink-android-banner h2 { margin: 0 0 4px; font-size: 1.15rem; line-height: 1.35; color: var(--text); }
+.blink-android-banner p { margin: 0 0 10px; color: var(--text); font-size: .9rem; line-height: 1.4; }
+.blink-android-banner-link { display: inline-flex; min-height: 40px; align-items: center; background: #b94700; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: .9rem; font-weight: 700; text-decoration: none; }
+.blink-android-banner-link:hover { background: #983b00; color: #fff; }
+.blink-android-banner-link:focus-visible { outline: 3px solid #e65c00; outline-offset: 4px; }
+.blink-android-banner-qr { width: 128px; height: 128px; flex: 0 0 128px; background: #fff; border-radius: 8px; image-rendering: pixelated; }
+.auth-page .auth-layout { min-height: calc(100vh - 246px); }
+@media(max-width: 1050px) { .blink-android-banner { width: calc(100% - 64px); } }
+@media(max-width: 760px) { .blink-android-banner { width: calc(100% - 40px); gap: 12px; padding: 12px; } .blink-android-banner-qr { width: 96px; height: 96px; flex-basis: 96px; } .auth-page .auth-layout { min-height: 0; } }
+@media(max-width: 350px) { .blink-android-banner { flex-wrap: wrap; } }

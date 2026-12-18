@@ -10,3 +10,5 @@ Public information is available without signing in. Account features require aut
 - [About Blink](https://techninxa.com/about/): Overview of features and how people can use Blink.
 - [Terms of Service](https://techninxa.com/terms/): Rules for accounts, content, safety, and platform use.
 - [Privacy Policy](https://techninxa.com/privacy/): Information about data processing, privacy choices and contact.
+
+- [Blink Android download](https://techninxa.com/app/download/): Official signed APK availability and installation instructions.

@@ -2704,6 +2704,15 @@ export default function App() {
         </button>
       </header>
 
+      <aside className="blink-android-banner" aria-label="Blink Android app">
+        <div className="blink-android-banner-copy">
+          <h2>Get Blink for Android</h2>
+          <p>Scan the QR code or open the official app download page.</p>
+          <a className="blink-android-banner-link" href="/app/download/">Android download</a>
+        </div>
+        <img src="/app/download/blink-android-qr.png" alt="Scan to open the Blink Android download page" width={296} height={296} className="blink-android-banner-qr" />
+      </aside>
+
       <div className="auth-layout">
         <section className="auth-hero">
           <p className="eyebrow">
