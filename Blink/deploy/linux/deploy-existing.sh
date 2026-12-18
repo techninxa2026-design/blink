@@ -83,12 +83,22 @@ echo "Building $SHA before stopping the running API..."
   as_owner env DATABASE_URL=mysql://compile:compile@127.0.0.1:3306/blink_ci pnpm --dir apps/api exec prisma validate
   as_owner env DATABASE_URL=mysql://compile:compile@127.0.0.1:3306/blink_ci pnpm --dir apps/api exec prisma generate
   as_owner pnpm --dir apps/api run build
-  # Pin the staged, signature-verified Android release for the duration of this build.
+  # The signed package lives under a protected service directory. Copy only
+  # the three public release assets into an isolated, build-local directory
+  # rather than granting the unprivileged build user access to /var/lib/blink.
   ANDROID_DIR=
   if [[ -e /var/lib/blink/android-release/current ]]; then
-    ANDROID_DIR=$(realpath -e /var/lib/blink/android-release/current)
-    [[ "$ANDROID_DIR" == /var/lib/blink/android-release/releases/* ]] ||
+    ANDROID_SOURCE=$(realpath -e /var/lib/blink/android-release/current)
+    [[ "$ANDROID_SOURCE" == /var/lib/blink/android-release/releases/* ]] ||
       die "Unexpected staged Android release path."
+    ANDROID_DIR=$(mktemp -d "$WORKSPACE/.android-stage.XXXXXXXX")
+    trap 'rm -rf -- "$ANDROID_DIR"' EXIT
+    chown "$OWNER:$(id -gn "$OWNER")" "$ANDROID_DIR"
+    for asset in blink-android.apk blink-android.apk.sha256 blink-android.json; do
+      [[ -f "$ANDROID_SOURCE/$asset" && ! -L "$ANDROID_SOURCE/$asset" ]] ||
+        die "Missing or invalid Android release asset: $asset"
+      install -m 0600 -o "$OWNER" -g "$(id -gn "$OWNER")" "$ANDROID_SOURCE/$asset" "$ANDROID_DIR/$asset"
+    done
   fi
   as_owner env VITE_API_URL="$API" BLINK_ANDROID_RELEASE_DIR="$ANDROID_DIR" pnpm --dir apps/web run build
 )
